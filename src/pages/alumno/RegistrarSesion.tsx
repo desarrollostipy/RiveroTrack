@@ -6,8 +6,8 @@ import { llamarFuncion } from '../../lib/api'
 import { cargarCuerpo, formatoKcal, kcalSesion, type DatosCuerpo } from '../../lib/calorias'
 import { notificar } from '../../lib/push'
 import { esCompeticion, mensajeError } from '../../lib/consultas'
-import { leerCiclos, leerFartlek, resumenCiclos } from '../../lib/fartlek'
-import { ciclosATexto, fartlekDeCiclos, RegistroCiclos, textoACiclos, type CicloTexto } from '../../components/Fartlek'
+import { ciclosFartlek, leerCiclos, leerFartlek, resumenCiclos } from '../../lib/fartlek'
+import { armarCiclos, ciclosATexto, fartlekDeCiclos, RegistroCiclos, textoACiclos, type CicloTexto } from '../../components/Fartlek'
 import { DIAS, diaSemana } from '../../lib/fechas'
 import { formatoDuracion, formatoFecha, formatoKm, formatoRitmo, leerDuracion, leerNumero } from '../../lib/formato'
 import type { Molestia, SesionPlan, SesionReg, Split } from '../../lib/tipos'
@@ -131,8 +131,10 @@ export default function RegistrarSesion() {
       if (reg?.rep_prom_seg) setVuelta(formatoDuracion(reg.rep_prom_seg))
       // Fartlek: las repeticiones que ya cargó; si el plan lo pide, se arma con su estructura.
       const cicReg = leerCiclos(reg?.fartlek)
+      const fkPlan = leerFartlek(plan?.fartlek)
       if (cicReg.length) setCiclos(ciclosATexto(cicReg))
-      if (cicReg.length || leerFartlek(plan?.fartlek)) setFkActivo(true)
+      else if (fkPlan) setCiclos(armarCiclos(ciclosFartlek(fkPlan).ciclos, fkPlan.rapido_seg, fkPlan.suave_seg))
+      if (cicReg.length || fkPlan) setFkActivo(true)
       setExistente(reg)
       if (reg) {
         setDistancia(reg.distancia_km ? String(reg.distancia_km).replace('.', ',') : '')

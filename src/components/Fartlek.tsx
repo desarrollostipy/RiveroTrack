@@ -218,6 +218,7 @@ export function RegistroCiclos({
   const [reps, setReps] = useState(objetivo ? String(ciclosFartlek(objetivo).ciclos) : '')
   const [cMin, setCMin] = useState(objetivo ? mmss(objetivo.rapido_seg) : '')
   const [rMin, setRMin] = useState(objetivo ? mmss(objetivo.suave_seg) : '')
+  const [editarTiempos, setEditarTiempos] = useState(false)
   const cs = textoACiclos(valor)
   const res = resumenCiclos(cs)
   const cambiar = (i: number, c: Partial<CicloTexto>) => onChange(valor.map((x, j) => (j === i ? { ...x, ...c } : x)))
@@ -263,29 +264,63 @@ export function RegistroCiclos({
     )
   }
 
+  // Los tiempos casi siempre son iguales en todas: se cargan una sola vez arriba y cada fila pide solo el ritmo.
+  // Si alguna repetición fue distinta, se abren los tiempos de cada fila.
+  // Al completar un ritmo (4:32 o 10:05) se pasa solo al siguiente casillero.
+  const saltar = (v: string, antes: string, orden: number) => {
+    const d = v.replace(/\D/g, "")
+    if (d.length > antes.replace(/\D/g, "").length && (d.length === 4 || (d.length === 3 && d[0] !== "1")))
+      setTimeout(() => (document.querySelector(`[data-fk-orden="${orden + 1}"]`) as HTMLInputElement | null)?.focus(), 0)
+  }
+  const iguales = valor.every((x) => x.c === valor[0].c && x.r === valor[0].r)
+  const porFila = editarTiempos || !iguales
+  const ritmoC = (x: CicloTexto, i: number) => (
+    <input aria-label={`Repetición ${i + 1}: ritmo de carrera`} inputMode="numeric" placeholder={objetivo?.rapido_ritmo ? formatoRitmo(objetivo.rapido_ritmo) : '4:30'} data-fk-orden={i * 2} className={`${input} ${claseObj(x.cr, objetivo?.rapido_ritmo)}`} value={x.cr} onChange={(e) => (cambiar(i, { cr: tipeoRitmo(e.target.value) }), saltar(e.target.value, x.cr, i * 2))} />
+  )
+  const ritmoR = (x: CicloTexto, i: number) => (
+    <input aria-label={`Repetición ${i + 1}: ritmo de recuperación`} inputMode="numeric" placeholder={objetivo?.suave_ritmo ? formatoRitmo(objetivo.suave_ritmo) : '—'} data-fk-orden={i * 2 + 1} className={`${input} ${claseObj(x.rr, objetivo?.suave_ritmo)}`} value={x.rr} onChange={(e) => (cambiar(i, { rr: tipeoRitmo(e.target.value) }), saltar(e.target.value, x.rr, i * 2 + 1))} />
+  )
+
   return (
     <div className="flex flex-col gap-2">
+      {!porFila && (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex flex-col rounded-xl bg-[#E2366B]/10 p-2 text-xs font-semibold">
+            ⚡ Cada carrera
+            <input aria-label="Tiempo de cada tramo de carrera (todas)" inputMode="numeric" className={`${input} border-[#E2366B]/40`} value={valor[0].c} onChange={(e) => onChange(valor.map((x) => ({ ...x, c: tipeoTiempo(e.target.value) })))} />
+          </label>
+          <label className="flex flex-col rounded-xl bg-ok/10 p-2 text-xs font-semibold">
+            🌿 Cada recuperación
+            <input aria-label="Tiempo de cada recuperación (todas)" inputMode="numeric" className={`${input} border-ok/40`} value={valor[0].r} onChange={(e) => onChange(valor.map((x) => ({ ...x, r: tipeoTiempo(e.target.value) })))} />
+          </label>
+        </div>
+      )}
       <p className="text-sm text-texto-2">
-        En cada repetición poné el <b className="text-tinta">tiempo</b> y el <b className="text-tinta">ritmo</b> que te marcó el reloj (en cada vuelta / lap). La recuperación: si caminaste o paraste, dejá el ritmo vacío.
+        {porFila ? 'En cada repetición poné el tiempo y el ritmo' : 'Ahora poné solo el ritmo de cada repetición'} que te marcó el reloj (en cada vuelta / lap). En la recuperación, si caminaste o paraste, dejá el ritmo vacío.
       </p>
-      <div className="grid grid-cols-[1.5rem_1fr_1fr_1fr_1fr] items-end gap-1 text-[0.7rem] font-semibold text-texto-2">
+      <div className={`grid ${porFila ? 'grid-cols-[1.5rem_1fr_1fr_1fr_1fr]' : 'grid-cols-[1.5rem_1fr_1fr]'} items-end gap-1 text-[0.7rem] font-semibold text-texto-2`}>
         <span>#</span>
-        <span className="text-center">⚡ Tiempo</span>
-        <span className="text-center">⚡ Ritmo</span>
-        <span className="text-center">🌿 Tiempo</span>
-        <span className="text-center">🌿 Ritmo</span>
+        {porFila && <span className="text-center">⚡ Tiempo</span>}
+        <span className="text-center">⚡ Ritmo{!porFila && ` (${valor[0].c})`}</span>
+        {porFila && <span className="text-center">🌿 Tiempo</span>}
+        <span className="text-center">🌿 Ritmo{!porFila && valor[0].r ? ` (${valor[0].r})` : ''}</span>
       </div>
       <ol className="flex flex-col gap-1">
         {valor.map((x, i) => (
-          <li key={i} className="grid grid-cols-[1.5rem_1fr_1fr_1fr_1fr] items-center gap-1">
+          <li key={i} className={`grid ${porFila ? 'grid-cols-[1.5rem_1fr_1fr_1fr_1fr]' : 'grid-cols-[1.5rem_1fr_1fr]'} items-center gap-1`}>
             <span className="text-sm font-bold text-texto-2">{i + 1}</span>
-            <input aria-label={`Repetición ${i + 1}: tiempo de carrera`} inputMode="numeric" className={`${input} border-[#E2366B]/40`} value={x.c} onChange={(e) => cambiar(i, { c: tipeoTiempo(e.target.value) })} />
-            <input aria-label={`Repetición ${i + 1}: ritmo de carrera`} inputMode="numeric" placeholder={objetivo?.rapido_ritmo ? formatoRitmo(objetivo.rapido_ritmo) : '4:30'} className={`${input} ${claseObj(x.cr, objetivo?.rapido_ritmo)}`} value={x.cr} onChange={(e) => cambiar(i, { cr: tipeoRitmo(e.target.value) })} />
-            <input aria-label={`Repetición ${i + 1}: tiempo de recuperación`} inputMode="numeric" className={`${input} border-ok/40`} value={x.r} onChange={(e) => cambiar(i, { r: tipeoTiempo(e.target.value) })} />
-            <input aria-label={`Repetición ${i + 1}: ritmo de recuperación`} inputMode="numeric" placeholder={objetivo?.suave_ritmo ? formatoRitmo(objetivo.suave_ritmo) : '—'} className={`${input} ${claseObj(x.rr, objetivo?.suave_ritmo)}`} value={x.rr} onChange={(e) => cambiar(i, { rr: tipeoRitmo(e.target.value) })} />
+            {porFila && <input aria-label={`Repetición ${i + 1}: tiempo de carrera`} inputMode="numeric" className={`${input} border-[#E2366B]/40`} value={x.c} onChange={(e) => cambiar(i, { c: tipeoTiempo(e.target.value) })} />}
+            {ritmoC(x, i)}
+            {porFila && <input aria-label={`Repetición ${i + 1}: tiempo de recuperación`} inputMode="numeric" className={`${input} border-ok/40`} value={x.r} onChange={(e) => cambiar(i, { r: tipeoTiempo(e.target.value) })} />}
+            {ritmoR(x, i)}
           </li>
         ))}
       </ol>
+      {!porFila && (
+        <button type="button" onClick={() => setEditarTiempos(true)} className="self-start text-sm font-semibold text-azul">
+          ✏️ ¿Alguna repetición duró distinto? Cambiar el tiempo de cada una
+        </button>
+      )}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => onChange([...valor, { ...valor[valor.length - 1], cr: '', rr: '' }])} className="min-h-10 rounded-xl border border-borde px-3 text-sm font-semibold">
           + Repetición
