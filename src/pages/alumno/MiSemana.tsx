@@ -17,6 +17,7 @@ import { ListaDias, useTipos } from '../../components/Semana'
 import { Boton, Cargando, Indicador, SelectorPeriodo, Tarjeta, Vacio } from '../../components/ui'
 import { CompetenciasDeLaSemana, EnergiaSemana } from '../../components/Energia'
 import { kmDeCompetencias, useCompetenciasHechas } from '../../lib/competenciasSemana'
+import { EvalSemanaAlumno } from '../../components/EvalSemana'
 
 export default function MiSemana() {
   const { alumno } = useMiAlumno()
@@ -84,6 +85,7 @@ export default function MiSemana() {
             <Indicador valor={`${formatoKm(r.kmReal)} / ${r.estimado ? '≈' : ''}${formatoKm(r.kmPlan)}`} texto="km hechos / planificados" />
             <Indicador valor={`${r.hechas}/${r.plan}`} texto="sesiones hechas" tono="azul" />
           </div>
+          <EvalSemanaAlumno alumnoId={alumno.id} lunes={lunes} />
           <CompetenciasDeLaSemana lista={competencias} />
           {lunes <= semanaActual && <EnergiaSemana alumnoId={alumno.id} lunes={lunes} />}
           {semana.nota_semana && <Tarjeta>📌 {semana.nota_semana}</Tarjeta>}

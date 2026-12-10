@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { supabase } from '../../lib/supabase'
-import { cargarSemanas, mensajeError } from '../../lib/consultas'
+import { cargarSemanas, esCompeticion, mensajeError } from '../../lib/consultas'
 import { DIAS, diaSemana, hoyPY, lunesDe, rangoSemana, sumarDias } from '../../lib/fechas'
 import { formatoDuracion, formatoFecha, formatoKm } from '../../lib/formato'
 import { armarPlanCarrera, type SemanaNueva } from '../../lib/planCarrera'
@@ -65,7 +65,12 @@ export default function PlanCarrera() {
         setCreando(false)
         return setError(mensajeError(e1))
       }
-      const { error: e2 } = await supabase.from('sesiones_planificadas').insert(w.sesiones.map((s) => ({ ...s, plan_id: (plan as { id: string }).id })))
+      const planId = (plan as { id: string }).id
+      // El día de la carrera queda vinculado a la competencia (si falta el SQL, se guarda sin el vínculo).
+      const filas = (vincular: boolean) =>
+        w.sesiones.map((s) => ({ ...s, plan_id: planId, ...(vincular && s.fecha === c!.fecha && esCompeticion(s.tipo) ? { competencia_id: c!.id } : {}) }))
+      let { error: e2 } = await supabase.from('sesiones_planificadas').insert(filas(true))
+      if (e2 && /competencia_id/.test(e2.message)) ({ error: e2 } = await supabase.from('sesiones_planificadas').insert(filas(false)))
       if (e2) {
         setCreando(false)
         return setError(mensajeError(e2))

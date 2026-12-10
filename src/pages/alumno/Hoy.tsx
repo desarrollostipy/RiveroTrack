@@ -409,6 +409,12 @@ function TarjetaHoy({
               <div className="[&_li]:!bg-black/25 [&_li]:!text-white [&_p]:!bg-black/20 [&_p]:!text-white">
                 <ObjetivosSesion s={s} grande />
               </div>
+              {s.competencia_id && (
+                <Link to={`/carrera/${s.competencia_id}`} className="flex min-h-11 items-center justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2 font-semibold">
+                  <span>🏁 Modo carrera: ritmos, estrategia y clima</span>
+                  <span aria-hidden="true">›</span>
+                </Link>
+              )}
               {s.tipo !== 'descanso' &&
                 (s.registro ? (
                   <div className="flex items-center justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2">

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { supabase } from '../../lib/supabase'
-import { cargarAlumno, cargarSemanas, mensajeError } from '../../lib/consultas'
+import { cargarAlumno, cargarSemanas, esCompeticion, mensajeError, TIPOS_ELEGIBLES } from '../../lib/consultas'
 import { kmPlanificados, textoWhatsApp } from '../../lib/calculos'
 import { DIAS, diasDeSemana, hoyPY, lunesDe, rangoSemana, sumarDias } from '../../lib/fechas'
-import { formatoFecha, formatoKm, formatoPpm, formatoRango, formatoRitmo, leerDuracion, leerNumero, leerRitmo } from '../../lib/formato'
+import { formatoDuracion, formatoFecha, formatoKm, formatoPpm, formatoRango, formatoRitmo, leerDuracion, leerNumero, leerRitmo } from '../../lib/formato'
 import { esIntervalos, kmReps, REC_TIPOS, ritmoDeVuelta, textoReps, textoTiempo, type RecTipo } from '../../lib/intervalos'
-import type { Alumno, Plan, Plantilla, SesionPlan } from '../../lib/tipos'
+import { estrategiaCarrera } from '../../lib/comunidad'
+import { kmFartlek, leerFartlek, textoFartlek } from '../../lib/fartlek'
+import { aTexto, deTexto, EditorFartlek, FARTLEK_VACIO, type FartlekTexto } from '../../components/Fartlek'
+import type { Alumno, Competencia, Plan, Plantilla, SesionPlan } from '../../lib/tipos'
 import { notificar } from '../../lib/push'
 import { useCicloAlumna } from '../../lib/ciclo'
 import { ChipFase } from '../../components/ciclo/CicloEntrenador'
@@ -38,6 +41,12 @@ type Borrador = {
   repMax: string
   recSeg: string
   recTipo: RecTipo | null
+  /** Carrera vinculada (día de Competición). Undefined = la columna todavía no existe o no se tocó. */
+  competenciaId?: string | null
+  /** Fartlek (cambios de ritmo por tiempo). Null = no tiene. */
+  fartlek?: FartlekTexto | null
+  /** La columna fartlek ya existe en la base (vino en la sesión cargada). */
+  fartlekCol?: boolean
   registrada?: boolean
 }
 
@@ -60,6 +69,9 @@ const aBorrador = (s: SesionPlan, registrada = false): Borrador => ({
   estructura: s.estructura ?? '',
   notas: s.notas ?? '',
   ...repsABorrador(s),
+  competenciaId: s.competencia_id,
+  fartlek: leerFartlek(s.fartlek) ? aTexto(leerFartlek(s.fartlek)) : null,
+  fartlekCol: s.fartlek !== undefined,
   registrada,
 })
 
@@ -97,20 +109,22 @@ const aFila = (b: Borrador, planId: string) => {
     min = repMin ? ritmoDeVuelta(repMin, r.rep_m) : null
     max = repMax ? ritmoDeVuelta(repMax, r.rep_m) : null
   }
+  // Fartlek: el resumen, la duración, la distancia y el detalle se completan solos si quedan vacíos.
+  const fk = !descanso && b.fartlek ? deTexto(b.fartlek) : null
   return {
     ...(b.id ? { id: b.id } : {}),
     plan_id: planId,
     fecha: b.fecha,
     turno: b.turno,
     tipo: b.tipo,
-    resumen: b.resumen.trim() || (r ? `${r.reps}×${r.rep_m}` : null),
-    distancia_km: descanso ? null : (leerNumero(b.distancia) ?? (r ? kmReps(r.reps, r.rep_m) : null)),
-    duracion_min: descanso ? null : (leerNumero(b.duracion) ?? null),
+    resumen: b.resumen.trim() || (r ? `${r.reps}×${r.rep_m}` : fk ? `Fartlek ${fk.total_min}′` : null),
+    distancia_km: descanso ? null : (leerNumero(b.distancia) ?? (r ? kmReps(r.reps, r.rep_m) : fk ? kmFartlek(fk) : null)),
+    duracion_min: descanso ? null : (leerNumero(b.duracion) ?? fk?.total_min ?? null),
     ritmo_min_seg: descanso ? null : min,
     ritmo_max_seg: descanso ? null : max,
     fc_obj_min: descanso ? null : fcValida(fcMin),
     fc_obj_max: descanso ? null : fcValida(fcMax),
-    estructura: descanso ? null : b.estructura.trim() || (r ? textoReps(r) : null),
+    estructura: descanso ? null : b.estructura.trim() || (r ? textoReps(r) : fk ? textoFartlek(fk) : null),
     notas: b.notas.trim() || null,
     reps: r?.reps ?? null,
     rep_m: r?.rep_m ?? null,
@@ -118,6 +132,9 @@ const aFila = (b: Borrador, planId: string) => {
     rep_seg_max: r?.rep_seg_max ?? null,
     rec_seg: r?.rec_seg ?? null,
     rec_tipo: r?.rec_tipo ?? null,
+    // Solo se manda si la columna existe (evita romper el guardado si falta el SQL).
+    ...(b.competenciaId !== undefined ? { competencia_id: esCompeticion(b.tipo) ? b.competenciaId : null } : {}),
+    ...(fk || b.fartlekCol ? { fartlek: fk } : {}),
   }
 }
 
@@ -142,6 +159,10 @@ export default function EditorPlan() {
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
   const [copiando, setCopiando] = useState(false)
+  // Carreras del alumno (para vincular los días de Competición) y si ya corrió el SQL.
+  const [carreras, setCarreras] = useState<Competencia[]>([])
+  const [vinculoListo, setVinculoListo] = useState(false)
+  const [fartlekListo, setFartlekListo] = useState(false)
   const { plantillas, recargar: recargarPlantillas } = usePlantillas()
   // Fase estimada de cada día (solo si la alumna comparte su ciclo).
   const ciclo = useCicloAlumna(alumnoId!, alumno?.sexo === 'F' && !!alumno.comparte_ciclo)
@@ -165,6 +186,25 @@ export default function EditorPlan() {
       vigente = false
     }
   }, [alumnoId, lunes])
+
+  const recargarCarreras = useCallback(async () => {
+    const { data } = await supabase.from('competencias').select('*').eq('alumno_id', alumnoId!).neq('estado', 'rechazada').order('fecha')
+    setCarreras((data ?? []) as Competencia[])
+    return (data ?? []) as Competencia[]
+  }, [alumnoId])
+  useEffect(() => {
+    recargarCarreras()
+    supabase
+      .from('sesiones_planificadas')
+      .select('competencia_id')
+      .limit(1)
+      .then(({ error }) => setVinculoListo(!error))
+    supabase
+      .from('sesiones_planificadas')
+      .select('fartlek')
+      .limit(1)
+      .then(({ error }) => setFartlekListo(!error))
+  }, [recargarCarreras])
 
   // ---------- Guardado automático ----------
   const estado = useRef({ plan, sesiones, nota, borrados })
@@ -261,13 +301,43 @@ export default function EditorPlan() {
     marcarCambio()
   }
 
+  // Al pasar a Competición, si el alumno tiene una carrera ese mismo día, se vincula sola.
+  function conTipo(b: Borrador, codigo: string): Borrador {
+    const n = { ...b, tipo: codigo }
+    if (!esCompeticion(codigo) || !vinculoListo || b.competenciaId) return n
+    const c = carreras.find((x) => x.fecha === b.fecha)
+    return c ? { ...n, ...camposCarrera(n, c) } : n
+  }
+
   function elegirTipoDia(fecha: string, codigo: string) {
     setSesiones((prev) => {
       const existentes = prev!.filter((b) => b.fecha === fecha)
-      if (existentes.length) return prev!.map((b) => (b.fecha === fecha && b.turno === 1 ? { ...b, tipo: codigo } : b))
-      return [...prev!, vacio(fecha, 1, codigo)]
+      if (existentes.length) return prev!.map((b) => (b.fecha === fecha && b.turno === 1 ? conTipo(b, codigo) : b))
+      return [...prev!, conTipo(vacio(fecha, 1, codigo), codigo)]
     })
     marcarCambio()
+  }
+
+  function cambiarTipo(clave: string, codigo: string) {
+    setSesiones((prev) => prev!.map((b) => (b.clave === clave ? conTipo(b, codigo) : b)))
+    marcarCambio()
+  }
+
+  function elegirCarrera(b: Borrador, c: Competencia | null) {
+    cambiar(b.clave, c ? camposCarrera(b, c) : { competenciaId: null })
+  }
+
+  async function nuevaCarrera(b: Borrador, nombre: string, km: number | null) {
+    const { data, error } = await supabase
+      .from('competencias')
+      .insert({ alumno_id: alumnoId, nombre, fecha: b.fecha, distancia_km: km })
+      .select('*')
+      .single()
+    if (error) return mensajeError(error)
+    await recargarCarreras()
+    elegirCarrera(b, data as Competencia)
+    setAviso(`Carrera "${nombre}" cargada y vinculada. El alumno la ve en Carreras.`)
+    return ''
   }
 
   function agregarTurno(fecha: string) {
@@ -334,6 +404,7 @@ export default function EditorPlan() {
       estructura: p.estructura ?? '',
       notas: p.notas ?? '',
       ...repsABorrador(p),
+      fartlek: leerFartlek(p.fartlek) ? aTexto(leerFartlek(p.fartlek)) : null,
     })
     setAviso(`Plantilla "${p.nombre}" aplicada.`)
   }
@@ -341,8 +412,8 @@ export default function EditorPlan() {
   async function guardarPlantilla(b: Borrador) {
     const nombre = prompt('Nombre de la plantilla', b.resumen || tipo(b.tipo).nombre)?.trim()
     if (!nombre) return
-    const { id: _id, plan_id: _p, fecha: _f, turno: _t, ...datos } = aFila(b, '')
-    const { error } = await supabase.from('plantillas_sesion').insert({ nombre, ...datos })
+    const { id: _id, plan_id: _p, fecha: _f, turno: _t, competencia_id: _c, fartlek, ...datos } = aFila(b, '') as ReturnType<typeof aFila> & { competencia_id?: string | null; fartlek?: unknown }
+    const { error } = await supabase.from('plantillas_sesion').insert({ nombre, ...datos, ...(fartlek ? { fartlek } : {}) })
     if (error) return setError(mensajeError(error))
     setAviso(`Plantilla "${nombre}" guardada. La encontrás en cualquier día con 🧩.`)
     recargarPlantillas()
@@ -368,7 +439,15 @@ export default function EditorPlan() {
 
   const totalKm = sesiones.reduce((t, b) => t + kmPlanificados(aSesion(b)).km, 0)
   const estimado = sesiones.some((b) => kmPlanificados(aSesion(b)).estimado)
-  const opcionesTipo = tipos.map((t) => ({ valor: t.codigo, texto: t.nombre, color: t.color }))
+  // Solo Pista, Rodaje, Competición y Descanso (y el tipo que ya tenga una sesión vieja, para no perderlo).
+  const posicion = (c: string) => (TIPOS_ELEGIBLES.includes(c) ? TIPOS_ELEGIBLES.indexOf(c) : 50)
+  const opcionesTipo = (actual?: string) => {
+    const elegibles = tipos.filter((t) => TIPOS_ELEGIBLES.includes(t.codigo) || t.codigo === actual)
+    return (elegibles.length ? elegibles : tipos)
+      .slice()
+      .sort((a, b) => posicion(a.codigo) - posicion(b.codigo))
+      .map((t) => ({ valor: t.codigo, texto: t.nombre, color: t.color }))
+  }
 
   return (
     <div className="pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
@@ -455,7 +534,7 @@ export default function EditorPlan() {
                 {estaAbierto && (
                   <div className="flex flex-col gap-4 border-t border-borde p-3">
                     {delDia.length === 0 && (
-                      <Opciones label="Tipo de sesión" valor={null} onChange={(c) => elegirTipoDia(fecha, c)} opciones={opcionesTipo} />
+                      <Opciones label="Tipo de sesión" valor={null} onChange={(c) => elegirTipoDia(fecha, c)} opciones={opcionesTipo()} />
                     )}
                     {delDia.map((b) => (
                       <div key={b.clave} className="flex flex-col gap-3">
@@ -479,7 +558,16 @@ export default function EditorPlan() {
                             ))}
                           </Selector>
                         )}
-                        <Opciones label="Tipo de sesión" valor={b.tipo} onChange={(c) => cambiar(b.clave, { tipo: c })} opciones={opcionesTipo} />
+                        <Opciones label="Tipo de sesión" valor={b.tipo} onChange={(c) => cambiarTipo(b.clave, c)} opciones={opcionesTipo(b.tipo)} />
+                        {esCompeticion(b.tipo) && (
+                          <BloqueCarrera
+                            b={b}
+                            carreras={carreras}
+                            listo={vinculoListo}
+                            onElegir={(c) => elegirCarrera(b, c)}
+                            onNueva={(nombre, km) => nuevaCarrera(b, nombre, km)}
+                          />
+                        )}
                         {b.tipo !== 'descanso' && (
                           <>
                             <Campo
@@ -490,6 +578,20 @@ export default function EditorPlan() {
                               onChange={(e) => cambiar(b.clave, { resumen: e.target.value })}
                             />
                             {esIntervalos(b.tipo) && <BloqueReps b={b} cambiar={(c) => cambiar(b.clave, c)} />}
+                            {!esCompeticion(b.tipo) &&
+                              (b.fartlek ? (
+                                <div className="flex flex-col gap-1">
+                                  <EditorFartlek id={`fk-${b.clave}`} modo="plan" valor={b.fartlek} onChange={(v) => cambiar(b.clave, { fartlek: v })} />
+                                  <p className="text-xs text-texto-2">El resumen, la duración, la distancia y el detalle se completan solos si los dejás vacíos.</p>
+                                  <Boton variante="texto" onClick={() => cambiar(b.clave, { fartlek: null })}>
+                                    Quitar fartlek
+                                  </Boton>
+                                </div>
+                              ) : fartlekListo ? (
+                                <Boton variante="borde" onClick={() => cambiar(b.clave, { fartlek: { ...FARTLEK_VACIO } })}>
+                                  🔀 Agregar fartlek (cambios de ritmo por tiempo)
+                                </Boton>
+                              ) : null)}
                             <div className="grid grid-cols-2 gap-3">
                               <Campo
                                 id={`km-${b.clave}`}
@@ -624,6 +726,134 @@ export default function EditorPlan() {
 
 function vacio(fecha: string, turno: 1 | 2, tipo: string): Borrador {
   return { clave: nuevaClave(), fecha, turno, tipo, resumen: '', distancia: '', duracion: '', ritmoMin: '', ritmoMax: '', fcMin: '', fcMax: '', estructura: '', notas: '', reps: '', repM: '', repMin: '', repMax: '', recSeg: '', recTipo: 'trote' }
+}
+
+/** Al vincular una carrera se completan solos el resumen, la distancia, el ritmo y la nota (si estaban vacíos). */
+function camposCarrera(b: Borrador, c: Competencia): Partial<Borrador> {
+  const km = c.distancia_km ? Number(c.distancia_km) : null
+  const est = km && c.tiempo_objetivo_seg ? estrategiaCarrera(km, c.tiempo_objetivo_seg) : null
+  const cambia = !!b.competenciaId && b.competenciaId !== c.id // pasa de una carrera a otra: se pisa lo anterior
+  const libre = (v: string) => cambia || !v.trim() || v.trim().startsWith('🏁')
+  return {
+    competenciaId: c.id,
+    resumen: libre(b.resumen) ? `🏁 ${c.nombre}` : b.resumen,
+    distancia: (cambia || !b.distancia) && km ? String(km).replace('.', ',') : b.distancia,
+    ...(est && (cambia || (!b.ritmoMin && !b.ritmoMax))
+      ? { ritmoMin: formatoRitmo(Math.round(est.ritmo - 5)), ritmoMax: formatoRitmo(Math.round(est.ritmo + 5)) }
+      : {}),
+    notas:
+      (cambia || !b.notas.trim()) && c.tiempo_objetivo_seg
+        ? `Objetivo ${formatoDuracion(c.tiempo_objetivo_seg)}. Mirá el modo carrera en la app.`
+        : b.notas,
+  }
+}
+
+/** Día de Competición: qué carrera va a correr el alumno (o cargar una nueva para ese día). */
+function BloqueCarrera({
+  b,
+  carreras,
+  listo,
+  onElegir,
+  onNueva,
+}: {
+  b: Borrador
+  carreras: Competencia[]
+  listo: boolean
+  onElegir: (c: Competencia | null) => void
+  onNueva: (nombre: string, km: number | null) => Promise<string>
+}) {
+  const [nueva, setNueva] = useState(false)
+  const [nombre, setNombre] = useState('')
+  const [km, setKm] = useState('')
+  const [error, setError] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  if (!listo)
+    return (
+      <p className="rounded-2xl border border-dashed border-borde p-3 text-sm text-texto-2">
+        🏁 Para vincular la carrera a este día falta activar la función en Supabase (SQL de tipos y competición).
+      </p>
+    )
+  const elegida = carreras.find((c) => c.id === b.competenciaId) ?? null
+  const desde = sumarDias(b.fecha, -14)
+  const distanciaDias = (f: string) => Math.abs(new Date(f).getTime() - new Date(b.fecha).getTime())
+  const opciones = carreras
+    .filter((c) => c.fecha >= desde || c.id === b.competenciaId)
+    .sort((x, y) => distanciaDias(x.fecha) - distanciaDias(y.fecha))
+    .slice(0, 12)
+
+  async function guardarNueva() {
+    if (!nombre.trim()) return setError('Poné el nombre de la carrera.')
+    const n = km.trim() ? leerNumero(km) : null
+    if (km.trim() && (!n || n <= 0 || n > 400)) return setError('Revisá la distancia (en km).')
+    setGuardando(true)
+    const e = await onNueva(nombre.trim(), n)
+    setGuardando(false)
+    if (e) return setError(e)
+    setNueva(false)
+    setNombre('')
+    setKm('')
+    setError('')
+  }
+
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-2xl border-2 border-[#D99A0B]/40 bg-[#D99A0B]/10 p-3">
+      <legend className="px-1 text-sm font-semibold">🏁 Carrera a realizar</legend>
+      {opciones.length > 0 && (
+        <Selector
+          id={`carrera-${b.clave}`}
+          label="Carrera"
+          value={b.competenciaId ?? ''}
+          onChange={(e) => onElegir(carreras.find((c) => c.id === e.target.value) ?? null)}
+        >
+          <option value="">Elegí la carrera…</option>
+          {opciones.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nombre} · {formatoFecha(c.fecha)}
+              {c.distancia_km ? ` · ${formatoKm(Number(c.distancia_km))} km` : ''}
+              {c.estado === 'propuesta' ? ' (propuesta)' : ''}
+            </option>
+          ))}
+        </Selector>
+      )}
+      {opciones.length === 0 && !nueva && <p className="text-sm text-texto-2">Este alumno no tiene carreras cargadas para estas fechas.</p>}
+      {elegida && (
+        <div className="text-sm">
+          <p>
+            <b>{elegida.nombre}</b> · {formatoFecha(elegida.fecha)}
+            {elegida.hora_largada ? ` · largada ${elegida.hora_largada.slice(0, 5)}` : ''}
+            {elegida.lugar ? ` · ${elegida.lugar}` : ''}
+          </p>
+          {elegida.tiempo_objetivo_seg && <p className="text-texto-2">Objetivo: {formatoDuracion(elegida.tiempo_objetivo_seg)}</p>}
+          {elegida.fecha !== b.fecha && <p className="font-semibold text-parcial">⚠️ Esta carrera es el {formatoFecha(elegida.fecha)}, no este día.</p>}
+          {elegida.estado === 'propuesta' && <p className="text-texto-2">El alumno la propuso y todavía no la aprobaste (Competencias).</p>}
+          <p className="mt-1 text-texto-2">El alumno ve el modo carrera (ritmos, estrategia y clima) desde este día del plan.</p>
+        </div>
+      )}
+      {!b.competenciaId && opciones.length > 0 && <p className="text-sm font-semibold text-parcial">Falta elegir qué carrera corre.</p>}
+      {nueva ? (
+        <div className="flex flex-col gap-2 rounded-xl bg-superficie p-3">
+          <p className="text-sm font-semibold">Nueva carrera para el {formatoFecha(b.fecha)}</p>
+          <div className="grid grid-cols-[1fr_7rem] gap-2">
+            <Campo id={`nc-nombre-${b.clave}`} label="Nombre" placeholder="Ej: 10K Asunción" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+            <Campo id={`nc-km-${b.clave}`} label="Km" placeholder="10" inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} />
+          </div>
+          <MensajeError>{error}</MensajeError>
+          <div className="flex gap-2">
+            <Boton className="flex-1" onClick={guardarNueva} disabled={guardando}>
+              {guardando ? 'Guardando…' : 'Guardar y vincular'}
+            </Boton>
+            <Boton variante="texto" onClick={() => (setNueva(false), setError(''))}>
+              Cancelar
+            </Boton>
+          </div>
+        </div>
+      ) : (
+        <Boton variante="texto" onClick={() => setNueva(true)}>
+          + Cargar una carrera nueva para este día
+        </Boton>
+      )}
+    </fieldset>
+  )
 }
 
 // "520" → "5:20" mientras se tipea (teclado numérico del celular).

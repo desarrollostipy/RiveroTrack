@@ -14,6 +14,32 @@ import { useTipos } from '../../components/Semana'
 import { AreaTexto, Boton, Cargando, EtiquetaTipo, MensajeError, Tarjeta, Titulo } from '../../components/ui'
 import { leerBloques } from '../../lib/pista'
 import { ResumenPista } from '../../components/PistaVueltas'
+import { compararTramo, kmFartlek, leerFartlek, textoFartlek, type Fartlek } from '../../lib/fartlek'
+
+/** Fartlek: lo que hizo (ritmo en rápidos y suaves) contra lo que pedía el plan. */
+function FartlekHecho({ real, plan }: { real: Fartlek | null; plan: Fartlek | null }) {
+  if (!real) return null
+  const fila = (texto: string, r: number | null, o: number | null) => {
+    const c = compararTramo(r, o)
+    return (
+      <li>
+        {texto}: <b className={`font-mono ${c === 'en_rango' ? 'text-ok' : c ? 'text-mal' : ''}`}>{r ? formatoRitmo(r) : '—'}</b>
+        {o ? <span className="text-texto-2"> (obj. {formatoRitmo(o)})</span> : null}
+      </li>
+    )
+  }
+  const km = kmFartlek(real)
+  return (
+    <div className="mt-1 rounded-xl bg-[#8B5CF6]/10 px-3 py-2 text-xs">
+      <p className="font-semibold">🔀 {textoFartlek({ ...real, rapido_ritmo: null, suave_ritmo: null })}</p>
+      <ul>
+        {fila('⚡ Rápidos', real.rapido_ritmo, plan?.rapido_ritmo ?? null)}
+        {fila('🌿 Suaves', real.suave_ritmo, plan?.suave_ritmo ?? null)}
+      </ul>
+      {km ? <p className="text-texto-2">≈ {formatoKm(km)} km según sus ritmos</p> : null}
+    </div>
+  )
+}
 
 const SENSACION = ['', 'Muy mal', 'Mal', 'Normal', 'Bien', 'Excelente']
 
@@ -167,6 +193,7 @@ export default function EvaluarSesion() {
               {r.duracion_seg && <p>{formatoDuracion(r.duracion_seg)}</p>}
               <ResumenPista bloques={leerBloques(r.pista_bloques)} />
               {r.recuperacion_km ? <p className="text-xs text-[#0F6E78]">🔁 + {formatoKm(r.recuperacion_km)} km trotados en las recuperaciones</p> : null}
+              <FartlekHecho real={leerFartlek(r.fartlek)} plan={leerFartlek(s.fartlek)} />
               {(r.calentamiento_km || r.calentamiento_min || r.calentamiento_garmin_url) && (
                 <ParteRegistrada titulo="🔥 Calentamiento" km={r.calentamiento_km} min={r.calentamiento_min} fcp={r.calentamiento_fc_prom} fcm={r.calentamiento_fc_max} link={r.calentamiento_garmin_url} />
               )}

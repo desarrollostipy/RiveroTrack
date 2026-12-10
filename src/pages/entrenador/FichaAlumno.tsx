@@ -109,7 +109,7 @@ export default function FichaAlumno() {
           { valor: 'evolucion', texto: 'Evolución' },
         ]}
       />
-      {tab === 'semana' && <TabSemana alumnoId={alumno.id} />}
+      {tab === 'semana' && <TabSemana alumnoId={alumno.id} nombre={alumno.nombre} />}
       {tab === 'salud' && <TabSalud alumno={alumno} onCambio={cargar} />}
       {tab === 'pagos' && <TabPagos alumno={alumno} cuotas={cuotas} pagos={pagos} onCambio={cargar} />}
       {tab === 'evolucion' && (

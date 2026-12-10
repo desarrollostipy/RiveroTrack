@@ -147,6 +147,18 @@ export default function Alumnos() {
             ›
           </span>
         </Link>
+        <Link
+          to="/resumen-semanal"
+          className="col-span-2 flex min-h-14 items-center justify-between gap-2 rounded-3xl border-2 border-azul bg-superficie px-4 py-3 font-semibold"
+        >
+          <span>
+            <span className="block font-bold">📋 Resumen semanal</span>
+            <span className="text-sm font-normal text-texto-2">La semana de cada alumno y su evaluación</span>
+          </span>
+          <span aria-hidden="true" className="text-2xl text-azul">
+            ›
+          </span>
+        </Link>
         {tanda.length > 0 && (
           <Link
             to={`/evaluar/${tanda[0]}?n=${tanda.length}&cola=${tanda.slice(1).join(',')}`}

@@ -37,9 +37,10 @@ function escalar(s: SesionPlan, fecha: string, factor: number, nota: string): Se
   }
 }
 
-/** Tipo para el día de la carrera: uno que se llame "carrera"/"competencia"; si no, "específico". */
+/** Tipo para el día de la carrera: Competición; si no existe, uno que se llame "carrera"; si no, "específico". */
 export function tipoCarrera(tipos: TipoSesion[]) {
   return (
+    tipos.find((t) => t.codigo === 'competencia')?.codigo ??
     tipos.find((t) => /carrera|compet/i.test(`${t.codigo} ${t.nombre}`))?.codigo ??
     tipos.find((t) => /espec/i.test(`${t.codigo} ${t.nombre}`))?.codigo ??
     tipos.find((t) => t.codigo !== 'descanso')?.codigo ??

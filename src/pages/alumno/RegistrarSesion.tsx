@@ -5,7 +5,9 @@ import { useMiAlumno } from '../../lib/alumno'
 import { llamarFuncion } from '../../lib/api'
 import { cargarCuerpo, formatoKcal, kcalSesion, type DatosCuerpo } from '../../lib/calorias'
 import { notificar } from '../../lib/push'
-import { mensajeError } from '../../lib/consultas'
+import { esCompeticion, mensajeError } from '../../lib/consultas'
+import { kmFartlek, leerFartlek } from '../../lib/fartlek'
+import { aTexto, deTexto, EditorFartlek, FARTLEK_VACIO, type FartlekTexto } from '../../components/Fartlek'
 import { DIAS, diaSemana } from '../../lib/fechas'
 import { formatoDuracion, formatoFecha, formatoKm, formatoRitmo, leerDuracion, leerNumero } from '../../lib/formato'
 import type { Molestia, SesionPlan, SesionReg, Split } from '../../lib/tipos'
@@ -70,6 +72,9 @@ export default function RegistrarSesion() {
   // Sin reloj (o con el GPS mal en la pista): la distancia sale de la pista y no se piden links.
   const [sinReloj, setSinReloj] = useState(false)
   const [ritmoSuave, setRitmoSuave] = useState(RITMO_SUAVE_BASE)
+  // Fartlek: cambios de ritmo por tiempo (lo pide el plan o lo agrega el alumno).
+  const [fkActivo, setFkActivo] = useState(false)
+  const [fk, setFk] = useState<FartlekTexto>(FARTLEK_VACIO)
   // Calentamiento y afloje: también con su link de Garmin y su pulso.
   const [calLink, setCalLink] = useState('')
   const [calFcp, setCalFcp] = useState('')
@@ -124,6 +129,13 @@ export default function RegistrarSesion() {
       const reg = r.data as SesionReg | null
       if (plan?.reps) setRepsHechas(String(reg?.reps_hechas ?? plan.reps))
       if (reg?.rep_prom_seg) setVuelta(formatoDuracion(reg.rep_prom_seg))
+      // Fartlek: lo que ya cargó, o los tramos del plan (sin ritmos: los pone el alumno).
+      const fkReg = leerFartlek(reg?.fartlek)
+      const fkPlan = leerFartlek(plan?.fartlek)
+      if (fkReg || fkPlan) {
+        setFk(aTexto(fkReg ?? { ...fkPlan!, rapido_ritmo: null, suave_ritmo: null }))
+        setFkActivo(true)
+      }
       setExistente(reg)
       if (reg) {
         setDistancia(reg.distancia_km ? String(reg.distancia_km).replace('.', ',') : '')
@@ -187,6 +199,16 @@ export default function RegistrarSesion() {
     setGarmin(null)
     empezarVueltas()
   }
+  // Con los dos ritmos del fartlek, la distancia y el tiempo salen solos (si no los leyó Garmin).
+  function cambiarFk(v: FartlekTexto) {
+    setFk(v)
+    const f = deTexto(v)
+    const kmF = f ? kmFartlek(f) : null
+    if (f && kmF && !garmin) {
+      setDistancia(String(kmF).replace('.', ','))
+      setTiempo(formatoDuracion(f.total_min * 60))
+    }
+  }
   function cambiarReps(n: string, v: string) {
     setRepsHechas(n)
     setVuelta(v)
@@ -245,6 +267,8 @@ export default function RegistrarSesion() {
     if (!seg || seg <= 0) return setError('Ingresá el tiempo, por ejemplo 52:30 o 1:05:10.')
     if (!sensacion) return setError('Elegí cómo te sentiste.')
     if (conReps && repsHechas.trim() && leerNumero(repsHechas) === null) return setError('Escribí cuántas repeticiones hiciste.')
+    if (fkActivo && !deTexto(fk) && Object.values(fk).some((v) => v.trim()))
+      return setError('Completá el tiempo total y la duración de cada tramo del fartlek (o tocá "No usar").')
     if (conBloques && bloquesPista.some((b) => b.rec_modo === 'trote' && !b.rec_m && b.reps.length > 1))
       return setError('Elegí cuántos metros trotaste en cada recuperación (o marcá "Caminando" o "Parado").')
     for (const [v, nombre] of [[calKm, 'los km del calentamiento'], [calMin, 'los minutos del calentamiento'], [aflKm, 'los km del afloje'], [aflMin, 'los minutos del afloje']] as const) {
@@ -267,6 +291,7 @@ export default function RegistrarSesion() {
     // El link se guarda siempre que haya uno, aunque no se haya podido leer:
     // el entrenador lo abre para ver la actividad completa.
     const url = linkGarmin(link)
+    const fkFinal = fkActivo ? deTexto(fk) : null
     const fila = {
       sesion_planificada_id: sesionId,
       alumno_id: alumno.id,
@@ -295,6 +320,8 @@ export default function RegistrarSesion() {
       ...(conBloques || existente?.pista_bloques ? { pista_bloques: conBloques ? bloquesPista : null } : {}),
       // Recuperaciones trotadas: solo si hay (así no falla si todavía no se corrió el SQL nuevo).
       ...(recKm > 0 || existente?.recuperacion_km ? { recuperacion_km: recKm > 0 ? recKm : null } : {}),
+      // Fartlek: solo si se usó (o si ya estaba guardado, para poder borrarlo).
+      ...(fkFinal || existente?.fartlek ? { fartlek: fkFinal } : {}),
       // Con un solo bloque, también quedan las repeticiones y la vuelta promedio.
       ...(conBloques && bloquesPista.length === 1 && resumenBloque(bloquesPista[0])
         ? { reps_hechas: resumenBloque(bloquesPista[0])!.hechas, rep_prom_seg: resumenBloque(bloquesPista[0])!.promedio }
@@ -349,6 +376,11 @@ export default function RegistrarSesion() {
           </p>
         )}
         <p className="text-texto-2">Tu entrenador ya la puede ver y evaluar.</p>
+        {sesion.competencia_id && (
+          <Link to="/carreras" className="flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-[#D99A0B] font-semibold">
+            🏆 Cargá tu resultado oficial (tiempo y puesto)
+          </Link>
+        )}
         <BotonCompartir
           variante="primario"
           className="w-full"
@@ -472,6 +504,34 @@ export default function RegistrarSesion() {
             La actividad tiene que ser pública. Si no se puede leer, completá los datos abajo: el link queda guardado igual para tu entrenador.
           </p>
         </Tarjeta>
+      )}
+
+      {fkActivo ? (
+        <div className="flex flex-col gap-1">
+          <EditorFartlek id="reg-fk" modo="registro" valor={fk} onChange={cambiarFk} objetivo={leerFartlek(sesion.fartlek)} />
+          <Boton variante="texto" className="!min-h-9 self-end" onClick={() => setFkActivo(false)}>
+            No usar fartlek
+          </Boton>
+        </div>
+      ) : (
+        !esPista &&
+        sesion.tipo !== 'descanso' &&
+        !esCompeticion(sesion.tipo) && (
+          <button
+            type="button"
+            onClick={() => setFkActivo(true)}
+            className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-[#8B5CF6]/40 bg-superficie p-3 text-left"
+          >
+            <span className="text-3xl" aria-hidden="true">
+              🔀
+            </span>
+            <span className="flex-1">
+              <span className="block font-semibold">¿Hiciste fartlek o cambios de ritmo?</span>
+              <span className="block text-sm text-texto-2">Ej: 60′ alternando 3′ a 4:30 y 1′ a 5:30. Cargá cada tramo y su ritmo.</span>
+            </span>
+            <span aria-hidden="true">›</span>
+          </button>
+        )
       )}
 
       {sesion && (esIntervalos(sesion.tipo) || vueltaPorVuelta) && (

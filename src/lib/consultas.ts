@@ -85,6 +85,11 @@ export function colorTipo(t: TipoSesion): string {
   return COLORES_EXTRA[t.codigo] && /^#76819A$/i.test(t.color) ? COLORES_EXTRA[t.codigo] : t.color
 }
 
+/** Los únicos tipos que se ofrecen al planificar (los demás siguen viéndose en sesiones viejas). */
+export const TIPOS_ELEGIBLES = ['pista', 'rodaje', 'competencia', 'descanso']
+/** Día de carrera: queda vinculado a una competencia del alumno. */
+export const esCompeticion = (codigo: string) => /compet|carrera/i.test(codigo)
+
 let tiposCache: TipoSesion[] | null = null
 export async function cargarTipos(): Promise<TipoSesion[]> {
   if (tiposCache) return tiposCache

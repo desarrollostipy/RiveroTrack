@@ -3,7 +3,9 @@ import type { ActividadExtra } from '../lib/extras'
 import { ChipExtra } from './ActividadesExtra'
 import { kmCorridos } from '../lib/extras'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { cargarTipos } from '../lib/consultas'
+import { leerFartlek } from '../lib/fartlek'
 import { estadoDia, TEXTO_ESTADO, type EstadoDia } from '../lib/calculos'
 import { DIAS, DIAS_CORTOS, diasDeSemana } from '../lib/fechas'
 import { formatoDuracion, formatoFecha, formatoKm, formatoPpm, formatoRango, formatoRitmo } from '../lib/formato'
@@ -112,6 +114,7 @@ export function TextoRegistro({ s }: { s: SesionCompleta }) {
     r.rep_prom_seg ? `vuelta ${textoTiempo(r.rep_prom_seg)}` : null,
     r.distancia_km ? `${formatoKm(r.distancia_km)} km` : null,
     r.ritmo_prom_seg ? `${formatoRitmo(r.ritmo_prom_seg)}/km` : null,
+    leerFartlek(r.fartlek)?.rapido_ritmo ? `rápidos ${formatoRitmo(leerFartlek(r.fartlek)!.rapido_ritmo!)}` : null,
     !r.distancia_km && r.duracion_seg ? formatoDuracion(r.duracion_seg) : null,
     kmCorridos(r) > Number(r.distancia_km ?? 0) ? `total ${formatoKm(kmCorridos(r))} km` : null,
   ].filter(Boolean)
@@ -166,6 +169,11 @@ export function ListaDias({
                       <span className="font-semibold">{s.resumen || t.nombre}</span>
                     </div>
                     <ObjetivosSesion s={s} />
+                    {s.competencia_id && (
+                      <Link to={`/carrera/${s.competencia_id}`} className="self-start text-sm font-semibold text-azul">
+                        🏁 Ver la carrera (modo carrera) ›
+                      </Link>
+                    )}
                     {s.tipo !== 'descanso' && (
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">

@@ -76,7 +76,18 @@ export function CopiarAOtros({
         }
         await supabase.from('sesiones_planificadas').delete().eq('plan_id', planId)
         if (sesiones.length) {
-          const filas = sesiones.map(({ id: _id, plan_id: _p, ...resto }) => ({ ...resto, plan_id: planId }))
+          // La carrera vinculada es de otro alumno: se busca la de este alumno en la misma fecha.
+          const conCarrera = sesiones.filter((s) => (s as { competencia_id?: string | null }).competencia_id)
+          let carreraDe = new Map<string, string>()
+          if (conCarrera.length) {
+            const { data: cs } = await supabase.from('competencias').select('id, fecha').eq('alumno_id', a.id).neq('estado', 'rechazada').in('fecha', conCarrera.map((s) => s.fecha))
+            carreraDe = new Map(((cs ?? []) as { id: string; fecha: string }[]).map((c) => [c.fecha, c.id]))
+          }
+          const filas = sesiones.map(({ id: _id, plan_id: _p, ...resto }) => ({
+            ...resto,
+            ...('competencia_id' in resto ? { competencia_id: resto.competencia_id ? (carreraDe.get(resto.fecha) ?? null) : null } : {}),
+            plan_id: planId,
+          }))
           const { error: e2 } = await supabase.from('sesiones_planificadas').insert(filas)
           if (e2) throw e2
         }

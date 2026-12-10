@@ -12,10 +12,13 @@ import { useExtras } from '../../../lib/extras'
 import { AreaTexto, Boton, Cargando, MensajeError, MensajeOk, SelectorPeriodo, Tarjeta, Titulo, Vacio } from '../../../components/ui'
 import { CompetenciasDeLaSemana, EnergiaSemana } from '../../../components/Energia'
 import { kmDeCompetencias, useCompetenciasHechas } from '../../../lib/competenciasSemana'
+import { FormEvalSemana, useEvalSemana } from '../../../components/EvalSemana'
+import { numerosSemana } from '../../../lib/evaluacionSemana'
 
-export function TabSemana({ alumnoId }: { alumnoId: string }) {
+export function TabSemana({ alumnoId, nombre }: { alumnoId: string; nombre: string }) {
   const hoy = hoyPY()
   const [lunes, setLunes] = useState(lunesDe(hoy))
+  const evalSem = useEvalSemana(alumnoId, lunes)
   const [semana, setSemana] = useState<SemanaCompleta | null | undefined>(undefined)
   const { extras } = useExtras(alumnoId, lunes, sumarDias(lunes, 6))
   const competencias = useCompetenciasHechas(alumnoId, lunes, sumarDias(lunes, 6))
@@ -98,6 +101,21 @@ export function TabSemana({ alumnoId }: { alumnoId: string }) {
           }
         />
       )}
+
+      {semana && lunes <= hoy && semana.sesiones.some((s) => s.tipo !== 'descanso') && evalSem.listo && evalSem.ev !== undefined && (
+        <FormEvalSemana
+          key={`${lunes}-${evalSem.ev?.id ?? 'nueva'}`}
+          alumnoId={alumnoId}
+          nombre={nombre}
+          lunes={lunes}
+          ev={evalSem.ev}
+          sugerido={numerosSemana(semana, hoy).sugerido}
+          onGuardado={evalSem.recargar}
+        />
+      )}
+      <Link to={`/resumen-semanal?semana=${lunes}`} className="text-center text-sm font-semibold text-azul">
+        📋 Ver el resumen de todos los alumnos esta semana ›
+      </Link>
 
       <NotasPrivadas alumnoId={alumnoId} />
     </div>

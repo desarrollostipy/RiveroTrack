@@ -49,6 +49,7 @@ const RankingEntrenador = pantalla(() => import('./pages/entrenador/RankingEntre
 const PlanCarrera = pantalla(() => import('./pages/entrenador/PlanCarrera'))
 const Finanzas = pantalla(() => import('./pages/entrenador/Finanzas'))
 const Tablero = pantalla(() => import('./pages/entrenador/Tablero'))
+const ResumenSemanal = pantalla(() => import('./pages/entrenador/ResumenSemanal'))
 const MisPagos = pantalla(() => import('./pages/alumno/MisPagos'))
 const Herramientas = pantalla(() => import('./pages/entrenador/Herramientas'))
 const Anuncios = pantalla(() => import('./pages/entrenador/Anuncios'))
@@ -156,6 +157,7 @@ function RutasEntrenador({ miId }: { miId: string }) {
         <Route path="/plan-carrera/:id" element={<PlanCarrera />} />
         <Route path="/finanzas" element={<Finanzas />} />
         <Route path="/tablero" element={<Tablero />} />
+        <Route path="/resumen-semanal" element={<ResumenSemanal />} />
         <Route path="/perfil" element={<Perfil />} />
         <Route path="*" element={<Navigate to="/alumnos" replace />} />
       </Routes>

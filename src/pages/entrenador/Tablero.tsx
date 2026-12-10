@@ -309,6 +309,9 @@ function CargaSemana({ filas, lunes }: { filas: { a: Alumno; kmPlan: number; kmH
         })}
       </ul>
       <p className="mt-3 text-xs text-texto-2">Franja gris: lo planificado de la semana. Color: lo que lleva hecho (verde bien, amarillo corto, rojo se pasó).</p>
+      <Link to="/resumen-semanal" className="mt-3 flex min-h-11 items-center justify-center rounded-xl border-2 border-azul font-semibold text-azul">
+        📋 Resumen y evaluación de la semana por alumno ›
+      </Link>
     </Tarjeta>
   )
 }

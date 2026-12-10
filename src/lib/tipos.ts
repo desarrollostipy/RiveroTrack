@@ -60,6 +60,8 @@ export type SesionPlan = {
   rep_seg_max?: number | null
   rec_seg?: number | null
   rec_tipo?: 'trote' | 'caminando' | 'parado' | null
+  competencia_id?: string | null
+  fartlek?: unknown
 }
 
 export type Split = { km: number; tiempo_seg: number; ritmo_seg: number; fc?: number | null }
@@ -90,6 +92,7 @@ export type SesionReg = {
   afloje_fc_max?: number | null
   pista_bloques?: unknown
   recuperacion_km?: number | null // recuperaciones trotadas en pista (suman km, no ritmo)
+  fartlek?: unknown // lo que hizo en el fartlek (ver lib/fartlek)
   reps_hechas?: number | null
   rep_prom_seg?: number | null
   calorias?: number | null
@@ -195,6 +198,7 @@ export type Plantilla = {
   rep_seg_max?: number | null
   rec_seg?: number | null
   rec_tipo?: 'trote' | 'caminando' | 'parado' | null
+  fartlek?: unknown
 }
 
 export type Anuncio = { id: string; texto: string; grupo_id: string | null; fijado: boolean; created_at: string }
