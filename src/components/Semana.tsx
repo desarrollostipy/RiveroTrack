@@ -197,7 +197,7 @@ export function ListaDias({
             )}
             {onAgregarExtra && fecha <= hoy && (
               <button type="button" onClick={() => onAgregarExtra(fecha)} className="mt-2 min-h-9 text-sm font-semibold text-[#0F6E78]">
-                + Actividad extra
+                {delDia.some((s) => s.tipo !== 'descanso') ? '+ Actividad extra' : '+ Cargar carrera o actividad (día de descanso)'}
               </button>
             )}
           </li>

@@ -90,7 +90,7 @@ export default function Hoy() {
           kmPlan={kmPlan}
           kmHecho={kmHecho}
           mensaje={mensajeDelDia(saludo.momento, deHoy, !!semana)}
-          extras={<ExtrasDeHoy alumnoId={alumno.id} />}
+          extras={<ExtrasDeHoy alumnoId={alumno.id} descanso={!!semana && !deHoy.some((s) => s.tipo !== 'descanso')} />}
         />
       ),
     semana:
@@ -475,19 +475,33 @@ function CuentaRegresiva({ competencia, faltan, hechas, plan, kmPlan }: { compet
 }
 
 /** Actividades extra de hoy (natación, bici…) y el botón para sumar otra. */
-function ExtrasDeHoy({ alumnoId }: { alumnoId: string }) {
+function ExtrasDeHoy({ alumnoId, descanso }: { alumnoId: string; descanso: boolean }) {
   const hoy = hoyPY()
   const { extras, recargarExtras } = useExtras(alumnoId, hoy, hoy)
-  const [abierta, setAbierta] = useState(false)
+  const [abierta, setAbierta] = useState<false | 'carrera' | 'otra'>(false)
+  const corrio = extras.some((x) => x.deporte === 'carrera')
   return (
     <div className="mt-3 flex flex-col gap-1.5 border-t border-borde pt-3">
       {extras.map((x) => (
         <ChipExtra key={x.id} a={x} />
       ))}
-      <button type="button" onClick={() => setAbierta(true)} className="self-start text-sm font-semibold text-[#0F6E78]">
-        + Actividad extra (natación, bici, gimnasio…)
+      {descanso && !corrio && (
+        <button type="button" onClick={() => setAbierta('carrera')} className="flex min-h-12 items-center justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2 text-left font-semibold">
+          <span>🏃 ¿Saliste a correr igual? Cargá tiempo, ritmo y pulsaciones</span>
+          <span aria-hidden="true">›</span>
+        </button>
+      )}
+      <button type="button" onClick={() => setAbierta('otra')} className="self-start text-sm font-semibold text-[#0F6E78]">
+        + Actividad extra (carrera, natación, bici, gimnasio…)
       </button>
-      <FormExtra alumnoId={alumnoId} fecha={hoy} abierta={abierta} onCerrar={() => setAbierta(false)} onListo={recargarExtras} />
+      <FormExtra
+        alumnoId={alumnoId}
+        fecha={hoy}
+        abierta={!!abierta}
+        deporteInicial={abierta === 'carrera' ? 'carrera' : null}
+        onCerrar={() => setAbierta(false)}
+        onListo={recargarExtras}
+      />
     </div>
   )
 }

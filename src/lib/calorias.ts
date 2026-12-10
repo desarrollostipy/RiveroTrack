@@ -29,7 +29,7 @@ export type SesionEnergia = {
 }
 export type ExtraEnergia = Pick<ActividadExtra, 'fecha' | 'deporte' | 'duracion_min' | 'distancia_km' | 'fc_prom'> & { calorias?: number | null }
 
-const MET: Record<Deporte, number> = { natacion: 7, bicicleta: 7.5, gimnasio: 5, caminata: 3.8, yoga: 2.5, futbol: 8, padel: 6.5, otro: 5 }
+const MET: Record<Deporte, number> = { carrera: 9.8, natacion: 7, bicicleta: 7.5, gimnasio: 5, caminata: 3.8, yoga: 2.5, futbol: 8, padel: 6.5, otro: 5 }
 
 /** Keytel: kcal por minuto según pulso, peso, edad y sexo. Solo con pulsos razonables. */
 function keytel(fc: number | null, minutos: number, c: DatosCuerpo) {
@@ -156,6 +156,7 @@ export function useEnergia(alumnoId: string, desde: string, hasta: string, versi
 }
 
 const EMOJI: Record<Deporte, string> = {
+  carrera: '🏃 Correr (extra)',
   natacion: '🏊 Natación',
   bicicleta: '🚴 Bici',
   gimnasio: '🏋️ Gimnasio',

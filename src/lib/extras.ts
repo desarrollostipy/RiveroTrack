@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
-export type Deporte = 'natacion' | 'bicicleta' | 'gimnasio' | 'caminata' | 'yoga' | 'futbol' | 'padel' | 'otro'
+export type Deporte = 'carrera' | 'natacion' | 'bicicleta' | 'gimnasio' | 'caminata' | 'yoga' | 'futbol' | 'padel' | 'otro'
 export type ActividadExtra = {
   id: string
   alumno_id: string
@@ -12,11 +12,14 @@ export type ActividadExtra = {
   duracion_min: number
   distancia_km: number | null
   fc_prom: number | null
+  /** Ritmo prom. (seg/km) de una carrera fuera del plan. */
+  ritmo_seg?: number | null
   sensacion: number | null
   comentario: string | null
 }
 
 export const DEPORTES: Record<Deporte, { emoji: string; nombre: string; distancia: 'km' | 'm' | null }> = {
+  carrera: { emoji: '🏃', nombre: 'Carrera / trote', distancia: 'km' },
   natacion: { emoji: '🏊', nombre: 'Natación', distancia: 'm' },
   bicicleta: { emoji: '🚴', nombre: 'Bicicleta', distancia: 'km' },
   gimnasio: { emoji: '🏋️', nombre: 'Gimnasio / fuerza', distancia: null },
