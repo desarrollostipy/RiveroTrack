@@ -63,6 +63,40 @@ export function textoFartlekReal(f: Fartlek) {
     .join(' · ')
 }
 
+/** Lo que hizo el alumno en cada repetición: tramo de carrera y su recuperación (tiempo y ritmo). */
+export type CicloFk = { c_seg: number; c_ritmo: number | null; r_seg: number; r_ritmo: number | null }
+
+export function leerCiclos(x: unknown): CicloFk[] {
+  const cs = (x as { ciclos?: unknown } | null)?.ciclos
+  if (!Array.isArray(cs)) return []
+  const n = (v: unknown) => (typeof v === 'number' && v > 0 ? v : null)
+  return cs
+    .map((c) => c as Partial<CicloFk>)
+    .filter((c) => n(c.c_seg))
+    .map((c) => ({ c_seg: c.c_seg!, c_ritmo: n(c.c_ritmo), r_seg: n(c.r_seg) ?? 0, r_ritmo: n(c.r_ritmo) }))
+}
+
+/** Totales de las repeticiones: tiempo, km y ritmo promedio en carrera y en recuperación. */
+export function resumenCiclos(cs: CicloFk[]) {
+  let segC = 0, segR = 0, kmC = 0, kmR = 0, segCconRitmo = 0, segRconRitmo = 0
+  for (const c of cs) {
+    segC += c.c_seg
+    segR += c.r_seg
+    if (c.c_ritmo) (kmC += c.c_seg / c.c_ritmo), (segCconRitmo += c.c_seg)
+    if (c.r_ritmo && c.r_seg) (kmR += c.r_seg / c.r_ritmo), (segRconRitmo += c.r_seg)
+  }
+  return {
+    segC,
+    segR,
+    segTotal: segC + segR,
+    kmC: Math.round(kmC * 100) / 100,
+    kmR: Math.round(kmR * 100) / 100,
+    km: Math.round((kmC + kmR) * 100) / 100,
+    ritmoC: kmC ? Math.round(segCconRitmo / kmC) : null,
+    ritmoR: kmR ? Math.round(segRconRitmo / kmR) : null,
+  }
+}
+
 /** Compara un ritmo real con el objetivo (±5 s/km es "en el objetivo"). */
 export function compararTramo(real: number | null, objetivo: number | null) {
   if (!real || !objetivo) return null

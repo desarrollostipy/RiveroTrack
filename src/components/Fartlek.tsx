@@ -1,4 +1,5 @@
-import { compararTramo, ciclosFartlek, kmFartlek, textoFartlek, textoTramo, type Fartlek } from '../lib/fartlek'
+import { useState } from 'react'
+import { compararTramo, ciclosFartlek, kmFartlek, resumenCiclos, textoFartlek, textoTramo, type CicloFk, type Fartlek } from '../lib/fartlek'
 import { formatoKm, formatoRitmo, leerDuracion, leerNumero, leerRitmo } from '../lib/formato'
 
 /** Los campos del fartlek tal como se tipean. */
@@ -150,5 +151,176 @@ export function EditorFartlek({
         </p>
       )}
     </fieldset>
+  )
+}
+
+// ---------- Registro del alumno: repetición por repetición ----------
+
+/** Una repetición como se tipea: tiempo y ritmo de la carrera y de la recuperación. */
+export type CicloTexto = { c: string; cr: string; r: string; rr: string }
+
+const mmss = (seg: number) => `${Math.floor(seg / 60)}:${String(Math.round(seg % 60)).padStart(2, '0')}`
+
+export function ciclosATexto(cs: CicloFk[]): CicloTexto[] {
+  return cs.map((x) => ({ c: mmss(x.c_seg), cr: x.c_ritmo ? formatoRitmo(x.c_ritmo) : '', r: x.r_seg ? mmss(x.r_seg) : '', rr: x.r_ritmo ? formatoRitmo(x.r_ritmo) : '' }))
+}
+
+const ritmoValido = (v: string) => {
+  const r = leerRitmo(v)
+  return r && r >= 150 && r <= 1200 ? r : null
+}
+
+/** Las repeticiones válidas (con tiempo de carrera). */
+export function textoACiclos(cs: CicloTexto[]): CicloFk[] {
+  return cs
+    .map((x) => ({ c_seg: leerDuracion(x.c) ?? 0, c_ritmo: ritmoValido(x.cr), r_seg: x.r.trim() ? (leerDuracion(x.r) ?? 0) : 0, r_ritmo: ritmoValido(x.rr) }))
+    .filter((x) => x.c_seg > 0)
+}
+
+/** Para guardar: las repeticiones y, además, el resumen que leen las otras pantallas. */
+export function fartlekDeCiclos(cs: CicloFk[]): (Fartlek & { ciclos: CicloFk[] }) | null {
+  if (!cs.length) return null
+  const r = resumenCiclos(cs)
+  return {
+    total_min: Math.max(1, Math.round(r.segTotal / 60)),
+    rapido_seg: cs[0].c_seg,
+    rapido_ritmo: r.ritmoC,
+    suave_seg: cs[0].r_seg || 1,
+    suave_ritmo: r.ritmoR,
+    ciclos: cs,
+  }
+}
+
+/** Arma las repeticiones vacías con la estructura (del plan o la que pone el alumno). */
+export function armarCiclos(reps: number, cSeg: number, rSeg: number): CicloTexto[] {
+  return Array.from({ length: reps }, () => ({ c: mmss(cSeg), cr: '', r: rSeg ? mmss(rSeg) : '', rr: '' }))
+}
+
+const tipeoTiempo = (v: string) => {
+  const d = v.replace(/\D/g, '').slice(0, 4)
+  return d.length <= 2 ? d : `${d.slice(0, d.length - 2)}:${d.slice(-2)}`
+}
+
+/**
+ * El alumno carga lo que hizo en cada repetición: el tiempo y el ritmo de la carrera
+ * y de la recuperación (como lo muestra el reloj en cada vuelta / lap).
+ */
+export function RegistroCiclos({
+  valor,
+  onChange,
+  objetivo,
+}: {
+  valor: CicloTexto[]
+  onChange: (v: CicloTexto[]) => void
+  objetivo: Fartlek | null
+}) {
+  // Estructura para armar la lista (sale del plan si lo hay).
+  const [reps, setReps] = useState(objetivo ? String(ciclosFartlek(objetivo).ciclos) : '')
+  const [cMin, setCMin] = useState(objetivo ? mmss(objetivo.rapido_seg) : '')
+  const [rMin, setRMin] = useState(objetivo ? mmss(objetivo.suave_seg) : '')
+  const cs = textoACiclos(valor)
+  const res = resumenCiclos(cs)
+  const cambiar = (i: number, c: Partial<CicloTexto>) => onChange(valor.map((x, j) => (j === i ? { ...x, ...c } : x)))
+  const claseObj = (real: string, obj: number | null | undefined) => {
+    const c = compararTramo(leerRitmo(real), obj ?? null)
+    return c === 'en_rango' ? 'border-ok bg-ok/10' : c ? 'border-[#F2B544] bg-[#F2B544]/10' : 'border-borde'
+  }
+  const input = 'min-h-10 w-full rounded-lg border bg-superficie px-2 text-center font-mono text-base'
+
+  if (!valor.length) {
+    const n = Number(reps), c = leerDuracion(cMin), r = rMin.trim() ? leerDuracion(rMin) : 0
+    const puede = n > 0 && n <= 60 && !!c && r !== null
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-texto-2">
+          {objetivo ? (
+            <>
+              Tu entrenador pidió <b className="text-tinta">{textoFartlek(objetivo)}</b>. Confirmá cuántas hiciste y armamos la lista para que cargues cada una.
+            </>
+          ) : (
+            'Contanos cómo fue y armamos la lista para que cargues cada repetición.'
+          )}
+        </p>
+        <div className="grid grid-cols-3 gap-2">
+          <label className="flex flex-col text-xs font-medium">
+            Repeticiones
+            <input aria-label="Cantidad de repeticiones" inputMode="numeric" placeholder="15" className={`${input} border-borde`} value={reps} onChange={(e) => setReps(e.target.value.replace(/\D/g, '').slice(0, 2))} />
+          </label>
+          <label className="flex flex-col text-xs font-medium">
+            ⚡ Carrera
+            <input aria-label="Tiempo de cada tramo de carrera" inputMode="numeric" placeholder="3:00" className={`${input} border-borde`} value={cMin} onChange={(e) => setCMin(tipeoTiempo(e.target.value))} />
+          </label>
+          <label className="flex flex-col text-xs font-medium">
+            🌿 Recuperación
+            <input aria-label="Tiempo de cada recuperación" inputMode="numeric" placeholder="1:00" className={`${input} border-borde`} value={rMin} onChange={(e) => setRMin(tipeoTiempo(e.target.value))} />
+          </label>
+        </div>
+        <p className="-mt-1 text-xs text-texto-2">Tiempos en minutos:segundos (3:00 = 3 minutos).</p>
+        <button type="button" disabled={!puede} onClick={() => onChange(armarCiclos(n, c!, r ?? 0))} className="boton-accion min-h-12 rounded-xl font-bold disabled:opacity-40">
+          Armar mis {n || ''} repeticiones
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-texto-2">
+        En cada repetición poné el <b className="text-tinta">tiempo</b> y el <b className="text-tinta">ritmo</b> que te marcó el reloj (en cada vuelta / lap). La recuperación: si caminaste o paraste, dejá el ritmo vacío.
+      </p>
+      <div className="grid grid-cols-[1.5rem_1fr_1fr_1fr_1fr] items-end gap-1 text-[0.7rem] font-semibold text-texto-2">
+        <span>#</span>
+        <span className="text-center">⚡ Tiempo</span>
+        <span className="text-center">⚡ Ritmo</span>
+        <span className="text-center">🌿 Tiempo</span>
+        <span className="text-center">🌿 Ritmo</span>
+      </div>
+      <ol className="flex flex-col gap-1">
+        {valor.map((x, i) => (
+          <li key={i} className="grid grid-cols-[1.5rem_1fr_1fr_1fr_1fr] items-center gap-1">
+            <span className="text-sm font-bold text-texto-2">{i + 1}</span>
+            <input aria-label={`Repetición ${i + 1}: tiempo de carrera`} inputMode="numeric" className={`${input} border-[#E2366B]/40`} value={x.c} onChange={(e) => cambiar(i, { c: tipeoTiempo(e.target.value) })} />
+            <input aria-label={`Repetición ${i + 1}: ritmo de carrera`} inputMode="numeric" placeholder={objetivo?.rapido_ritmo ? formatoRitmo(objetivo.rapido_ritmo) : '4:30'} className={`${input} ${claseObj(x.cr, objetivo?.rapido_ritmo)}`} value={x.cr} onChange={(e) => cambiar(i, { cr: tipeoRitmo(e.target.value) })} />
+            <input aria-label={`Repetición ${i + 1}: tiempo de recuperación`} inputMode="numeric" className={`${input} border-ok/40`} value={x.r} onChange={(e) => cambiar(i, { r: tipeoTiempo(e.target.value) })} />
+            <input aria-label={`Repetición ${i + 1}: ritmo de recuperación`} inputMode="numeric" placeholder={objetivo?.suave_ritmo ? formatoRitmo(objetivo.suave_ritmo) : '—'} className={`${input} ${claseObj(x.rr, objetivo?.suave_ritmo)}`} value={x.rr} onChange={(e) => cambiar(i, { rr: tipeoRitmo(e.target.value) })} />
+          </li>
+        ))}
+      </ol>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => onChange([...valor, { ...valor[valor.length - 1], cr: '', rr: '' }])} className="min-h-10 rounded-xl border border-borde px-3 text-sm font-semibold">
+          + Repetición
+        </button>
+        {valor.length > 1 && (
+          <button type="button" onClick={() => onChange(valor.slice(0, -1))} className="min-h-10 rounded-xl border border-borde px-3 text-sm font-semibold">
+            − Quitar la última
+          </button>
+        )}
+        {valor[0] && (valor[0].cr || valor[0].rr) && valor.length > 1 && (
+          <button type="button" onClick={() => onChange(valor.map((x) => ({ ...x, cr: x.cr || valor[0].cr, rr: x.rr || valor[0].rr })))} className="min-h-10 rounded-xl border border-borde px-3 text-sm font-semibold">
+            Copiar ritmos de la 1ª a las vacías
+          </button>
+        )}
+        <button type="button" onClick={() => confirm('¿Borrar la lista y armarla de nuevo?') && onChange([])} className="min-h-10 px-2 text-sm font-semibold text-mal">
+          Rearmar
+        </button>
+      </div>
+      <div className="grid grid-cols-2 gap-2 text-sm">
+        <div className="rounded-xl bg-[#E2366B]/10 px-3 py-2">
+          <p className="text-xs text-texto-2">⚡ Carrera · {textoTramo(res.segC)}</p>
+          <p className="font-mono font-bold">{res.ritmoC ? `${formatoRitmo(res.ritmoC)} /km` : '—'}</p>
+          {res.kmC > 0 && <p className="text-xs text-texto-2">{formatoKm(res.kmC)} km</p>}
+        </div>
+        <div className="rounded-xl bg-ok/10 px-3 py-2">
+          <p className="text-xs text-texto-2">🌿 Recuperación · {textoTramo(res.segR || 0) || '0″'}</p>
+          <p className="font-mono font-bold">{res.ritmoR ? `${formatoRitmo(res.ritmoR)} /km` : '—'}</p>
+          {res.kmR > 0 && <p className="text-xs text-texto-2">{formatoKm(res.kmR)} km</p>}
+        </div>
+      </div>
+      {res.km > 0 && (
+        <p className="text-sm">
+          Total: <b className="font-mono">{formatoKm(res.km)} km</b> en <b className="font-mono">{mmss(res.segTotal)}</b>. La distancia y el tiempo de abajo se completan solos (salvo que los haya leído Garmin).
+        </p>
+      )}
+    </div>
   )
 }
