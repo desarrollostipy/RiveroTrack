@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { Link } from 'react-router'
 import { supabase } from '../../lib/supabase'
 import { mensajeError } from '../../lib/consultas'
@@ -82,13 +83,13 @@ export function Zapatillas({ alumnoId, editable = true }: { alumnoId: string; ed
   }
 
   async function principal(c: Calzado) {
-    await supabase.from('calzado').update({ principal: false }).eq('alumno_id', alumnoId)
-    await supabase.from('calzado').update({ principal: true }).eq('id', c.id)
+    avisarSiFalla(await supabase.from('calzado').update({ principal: false }).eq('alumno_id', alumnoId))
+    avisarSiFalla(await supabase.from('calzado').update({ principal: true }).eq('id', c.id))
     cargar()
   }
 
   async function retirar(c: Calzado) {
-    await supabase.from('calzado').update({ retirada: !c.retirada, principal: false }).eq('id', c.id)
+    avisarSiFalla(await supabase.from('calzado').update({ retirada: !c.retirada, principal: false }).eq('id', c.id))
     cargar()
   }
 

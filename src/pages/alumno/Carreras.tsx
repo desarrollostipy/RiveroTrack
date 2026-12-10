@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
 import { useMiAlumno } from '../../lib/alumno'
 import { mensajeError } from '../../lib/consultas'
@@ -35,7 +36,7 @@ export default function Carreras() {
 
   async function retirar(c: Competencia) {
     if (!confirm(`¿Retirar la propuesta "${c.nombre}"?`)) return
-    await supabase.from('competencias').delete().eq('id', c.id)
+    avisarSiFalla(await supabase.from('competencias').delete().eq('id', c.id))
     cargar()
   }
 

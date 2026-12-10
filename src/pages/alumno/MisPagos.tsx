@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
 import { useMiAlumno } from '../../lib/alumno'
 import { mensajeError } from '../../lib/consultas'
@@ -42,7 +43,7 @@ export default function MisPagos() {
 
   async function retirar(c: Comprobante) {
     if (!confirm('¿Retirar este comprobante?')) return
-    await supabase.from('comprobantes_pago').delete().eq('id', c.id)
+    avisarSiFalla(await supabase.from('comprobantes_pago').delete().eq('id', c.id))
     await supabase.storage.from('comprobantes').remove([c.archivo])
     cargar()
   }

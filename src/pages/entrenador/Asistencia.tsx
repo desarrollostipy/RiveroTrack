@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { Link, useNavigate, useParams } from 'react-router'
 import { supabase } from '../../lib/supabase'
 import { mensajeError } from '../../lib/consultas'
@@ -132,7 +133,7 @@ export function TomarAsistencia() {
 
   async function borrar() {
     if (!confirm('¿Borrar este entrenamiento y su asistencia?')) return
-    await supabase.from('entrenamientos_grupales').delete().eq('id', id!)
+    avisarSiFalla(await supabase.from('entrenamientos_grupales').delete().eq('id', id!))
     history.back()
   }
 

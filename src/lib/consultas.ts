@@ -116,3 +116,9 @@ export function mensajeError(e: unknown, porDefecto = 'No se pudo guardar. Inten
   if (m && !m.includes('violates') && m.length < 160) return m
   return porDefecto
 }
+
+/** Para cambios rápidos (borrar, marcar…): si falló, avisa en vez de no hacer nada. */
+export function avisarSiFalla(r: { error: unknown }) {
+  if (r.error) alert('No se pudo guardar el cambio. Revisá tu conexión y probá de nuevo.')
+  return r
+}

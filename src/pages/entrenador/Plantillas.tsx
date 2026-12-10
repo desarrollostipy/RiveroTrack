@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
 import type { Plantilla } from '../../lib/tipos'
 import { Pantalla } from '../../components/Pantalla'
@@ -25,7 +26,7 @@ export default function Plantillas() {
 
   async function borrar(p: Plantilla) {
     if (!confirm(`¿Borrar la plantilla "${p.nombre}"?`)) return
-    await supabase.from('plantillas_sesion').delete().eq('id', p.id)
+    avisarSiFalla(await supabase.from('plantillas_sesion').delete().eq('id', p.id))
     recargar()
   }
 

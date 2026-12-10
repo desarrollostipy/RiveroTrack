@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { Link, useSearchParams } from 'react-router'
 import { supabase } from '../../lib/supabase'
 import { useMiAlumno } from '../../lib/alumno'
@@ -211,7 +212,7 @@ function FormSintomas({
     // Si marca flujo y no hay un período registrado cerca, ofrecemos registrar el inicio.
     if (flujo && flujo !== 'manchado' && !registros.some((x) => x.fecha_inicio <= fecha && diasEntre(x.fecha_inicio, fecha) < 10)) {
       if (confirm(`¿Marcamos el ${formatoFecha(fecha)} como inicio de tu período?`))
-        await supabase.from('ciclos_menstruales').insert({ alumno_id: alumnoId, fecha_inicio: fecha })
+        avisarSiFalla(await supabase.from('ciclos_menstruales').insert({ alumno_id: alumnoId, fecha_inicio: fecha }))
     }
     setEstado('listo')
     onListo()
@@ -618,7 +619,7 @@ function Registros({ alumnoId, registros, onCambio }: { alumnoId: string; regist
   }
   async function borrar(r: RegistroCiclo) {
     if (!confirm(`¿Borrar el período del ${formatoFecha(r.fecha_inicio)}?`)) return
-    await supabase.from('ciclos_menstruales').delete().eq('id', r.id)
+    avisarSiFalla(await supabase.from('ciclos_menstruales').delete().eq('id', r.id))
     onCambio()
   }
   async function agregar() {

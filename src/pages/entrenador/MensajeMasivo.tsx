@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
 import { mensajeError } from '../../lib/consultas'
 import { useGrupos } from '../../lib/grupos'
@@ -75,7 +76,7 @@ export default function MensajeMasivo() {
 
   async function borrarPlantilla(p: PlantillaMensaje) {
     if (!confirm(`¿Borrar la plantilla "${p.titulo}"?`)) return
-    await supabase.from('plantillas_mensaje').delete().eq('id', p.id)
+    avisarSiFalla(await supabase.from('plantillas_mensaje').delete().eq('id', p.id))
     cargar()
   }
 

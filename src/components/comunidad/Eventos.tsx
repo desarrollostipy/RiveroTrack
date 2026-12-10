@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
 import { mensajeError } from '../../lib/consultas'
 import { DIAS, diaSemana, diasEntre, hoyPY } from '../../lib/fechas'
@@ -46,7 +47,7 @@ export function EventosAlumno({ alumnoId }: { alumnoId: string }) {
   async function bajarme(e: Evento) {
     if (!confirm(`¿Darte de baja de "${e.titulo}"?`)) return
     setTrabajando(e.id)
-    await supabase.from('inscripciones_evento').delete().eq('evento_id', e.id).eq('alumno_id', alumnoId)
+    avisarSiFalla(await supabase.from('inscripciones_evento').delete().eq('evento_id', e.id).eq('alumno_id', alumnoId))
     setTrabajando(null)
     cargar()
   }

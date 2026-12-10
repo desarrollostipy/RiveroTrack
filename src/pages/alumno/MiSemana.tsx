@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { Link } from 'react-router'
 import { useMiAlumno } from '../../lib/alumno'
 import { cargarSemanas, semanasEnMemoria } from '../../lib/consultas'
@@ -31,7 +32,7 @@ export default function MiSemana() {
 
   async function borrarExtra(a: ActividadExtra) {
     if (!confirm('¿Borrar esta actividad?')) return
-    await supabase.from('actividades_extra').delete().eq('id', a.id)
+    avisarSiFalla(await supabase.from('actividades_extra').delete().eq('id', a.id))
     recargarExtras()
   }
 

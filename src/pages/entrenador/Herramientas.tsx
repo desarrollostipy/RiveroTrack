@@ -2,6 +2,8 @@ import { Link } from 'react-router'
 import { Pantalla } from '../../components/Pantalla'
 
 const HERRAMIENTAS = [
+  { a: '/asistente', icono: '🤖', titulo: 'Asistente', texto: 'Informe de la semana: a quién felicitar y a quién mirar' },
+  { a: '/equipo', icono: '👏', titulo: 'Muro del equipo', texto: 'Las sesiones de todos y los aplausos' },
   { a: '/agenda', icono: '📆', titulo: 'Agenda del día', texto: 'Quién entrena hoy y quién ya registró' },
   { a: '/alertas', icono: '🔔', titulo: 'Alertas', texto: 'Molestias, bienestar bajo, carga y cuotas' },
   { a: '/emergencias', icono: '🆘', titulo: 'Emergencias', texto: 'Contactos y datos médicos de todos' },

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
 import { mensajeError } from '../../lib/consultas'
 import { diasEntre, hoyPY } from '../../lib/fechas'
@@ -100,13 +101,13 @@ export function Metas({ alumnoId, h, editable = true }: { alumnoId: string; h: H
   }
 
   async function marcar(m: Meta) {
-    await supabase.from('metas_personales').update({ cumplida_at: m.cumplida_at ? null : new Date().toISOString() }).eq('id', m.id)
+    avisarSiFalla(await supabase.from('metas_personales').update({ cumplida_at: m.cumplida_at ? null : new Date().toISOString() }).eq('id', m.id))
     cargar()
   }
 
   async function borrar(m: Meta) {
     if (!confirm(`¿Borrar la meta "${m.titulo}"?`)) return
-    await supabase.from('metas_personales').delete().eq('id', m.id)
+    avisarSiFalla(await supabase.from('metas_personales').delete().eq('id', m.id))
     cargar()
   }
 

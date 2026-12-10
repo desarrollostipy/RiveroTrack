@@ -74,7 +74,9 @@ export function CopiarAOtros({
           omitidos.push(a.nombre)
           continue
         }
-        await supabase.from('sesiones_planificadas').delete().eq('plan_id', planId)
+        // Si no se pudo borrar la semana anterior, no se copia (si no, las sesiones quedarían duplicadas).
+        const { error: eBorrar } = await supabase.from('sesiones_planificadas').delete().eq('plan_id', planId)
+        if (eBorrar) throw eBorrar
         if (sesiones.length) {
           // La carrera vinculada es de otro alumno: se busca la de este alumno en la misma fecha.
           const conCarrera = sesiones.filter((s) => (s as { competencia_id?: string | null }).competencia_id)

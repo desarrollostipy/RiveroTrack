@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
 import { mensajeError } from '../../lib/consultas'
 import { useGrupos } from '../../lib/grupos'
@@ -44,13 +45,13 @@ export default function Anuncios() {
   }
 
   async function alternarFijado(a: Anuncio) {
-    await supabase.from('anuncios').update({ fijado: !a.fijado }).eq('id', a.id)
+    avisarSiFalla(await supabase.from('anuncios').update({ fijado: !a.fijado }).eq('id', a.id))
     cargar()
   }
 
   async function borrar(a: Anuncio) {
     if (!confirm('¿Borrar este anuncio?')) return
-    await supabase.from('anuncios').delete().eq('id', a.id)
+    avisarSiFalla(await supabase.from('anuncios').delete().eq('id', a.id))
     cargar()
   }
 

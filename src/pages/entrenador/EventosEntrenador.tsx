@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
 import { mensajeError } from '../../lib/consultas'
 import { hoyPY } from '../../lib/fechas'
@@ -87,13 +88,13 @@ export default function EventosEntrenador() {
 
   async function borrar(e: Evento) {
     if (!confirm(`¿Borrar "${e.titulo}"? También se borran las inscripciones.`)) return
-    await supabase.from('eventos').delete().eq('id', e.id)
+    avisarSiFalla(await supabase.from('eventos').delete().eq('id', e.id))
     cargar()
   }
 
   async function quitar(i: Inscripcion) {
     if (!confirm(`¿Quitar a ${nombreDe(i)} de la lista?`)) return
-    await supabase.from('inscripciones_evento').delete().eq('evento_id', i.evento_id).eq('alumno_id', i.alumno_id)
+    avisarSiFalla(await supabase.from('inscripciones_evento').delete().eq('evento_id', i.evento_id).eq('alumno_id', i.alumno_id))
     cargar()
   }
 

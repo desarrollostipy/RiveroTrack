@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
 import { mensajeError } from '../../lib/consultas'
 import { diasEntre, hoyPY } from '../../lib/fechas'
@@ -57,7 +58,7 @@ export function Molestias({ alumnoId, puedeCargar = false }: { alumnoId: string;
   }
 
   async function resolver(m: Molestia) {
-    await supabase.from('molestias').update({ resuelta_at: new Date().toISOString() }).eq('id', m.id)
+    avisarSiFalla(await supabase.from('molestias').update({ resuelta_at: new Date().toISOString() }).eq('id', m.id))
     cargar()
   }
 

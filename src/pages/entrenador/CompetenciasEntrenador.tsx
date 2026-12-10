@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { Link } from 'react-router'
 import { supabase } from '../../lib/supabase'
 import { hoyPY, sumarDias } from '../../lib/fechas'
@@ -114,7 +115,7 @@ function HoraYPlan({ c, onCambio }: { c: Competencia; onCambio: () => void }) {
   const [hora, setHora] = useState(c.hora_largada?.slice(0, 5) ?? '')
   async function guardar(v: string) {
     setHora(v)
-    await supabase.from('competencias').update({ hora_largada: v || null }).eq('id', c.id)
+    avisarSiFalla(await supabase.from('competencias').update({ hora_largada: v || null }).eq('id', c.id))
     onCambio()
   }
   return (

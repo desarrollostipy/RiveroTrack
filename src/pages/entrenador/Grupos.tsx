@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
 import { mensajeError } from '../../lib/consultas'
 import { COLORES_GRUPO, useGrupos } from '../../lib/grupos'
@@ -45,7 +46,7 @@ export default function Grupos() {
 
   async function borrar(g: Grupo) {
     if (!confirm(`¿Borrar el grupo "${g.nombre}"? Los alumnos quedan sin grupo (no se borran).`)) return
-    await supabase.from('grupos').delete().eq('id', g.id)
+    avisarSiFalla(await supabase.from('grupos').delete().eq('id', g.id))
     recargar()
   }
 

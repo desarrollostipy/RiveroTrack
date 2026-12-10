@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
 import { mensajeError } from '../../lib/consultas'
 import { hoyPY, nombreMes, primerDiaMes, sumarMeses } from '../../lib/fechas'
@@ -66,7 +67,7 @@ export default function Desafios() {
 
   async function borrar(d: Desafio) {
     if (!confirm(`¿Borrar el desafío "${d.titulo}"?`)) return
-    await supabase.from('desafios').delete().eq('id', d.id)
+    avisarSiFalla(await supabase.from('desafios').delete().eq('id', d.id))
     cargar()
   }
 

@@ -24,6 +24,7 @@ import { ChipExtra, FormExtra } from '../../components/ActividadesExtra'
 import { useExtras } from '../../lib/extras'
 import { EnergiaHoy } from '../../components/Energia'
 import { DISCIPLINAS, disciplinaDe } from '../../lib/disciplinas'
+import { EquipoHoy } from '../../components/comunidad/EquipoHoy'
 
 type Feedback = Evaluacion & { sesiones_planificadas: { fecha: string; resumen: string | null; tipo: string } | null }
 
@@ -106,6 +107,7 @@ export default function Hoy() {
         </Link>
       ),
     energia: <EnergiaHoy alumnoId={alumno.id} />,
+    equipo: <EquipoHoy />,
     feedback: feedback ? (
       <Tarjeta>
         <Titulo>💬 Último feedback</Titulo>
@@ -273,17 +275,18 @@ function mensajeDelDia(momento: Momento, deHoy: SesionCompleta[], haySemana: boo
 
 // ---------- Inicio personalizable ----------
 
-type IdBloque = 'hoy' | 'semana' | 'energia' | 'feedback' | 'carrera' | 'ciclo'
+type IdBloque = 'hoy' | 'semana' | 'equipo' | 'energia' | 'feedback' | 'carrera' | 'ciclo'
 type BloqueInicio = { id: IdBloque; visible: boolean }
 const NOMBRES_BLOQUE: Record<IdBloque, string> = {
   hoy: '⚡ Sesión de hoy',
   semana: '📅 Mi semana',
+  equipo: '👏 Muro del equipo',
   energia: '🔥 Energía de hoy',
   feedback: '💬 Último feedback',
   carrera: '🏁 Próxima carrera',
   ciclo: '🌸 Mi ciclo',
 }
-const ORDEN_INICIAL: BloqueInicio[] = (['hoy', 'semana', 'energia', 'feedback', 'carrera', 'ciclo'] as IdBloque[]).map((id) => ({ id, visible: true }))
+const ORDEN_INICIAL: BloqueInicio[] = (['hoy', 'semana', 'equipo', 'energia', 'feedback', 'carrera', 'ciclo'] as IdBloque[]).map((id) => ({ id, visible: true }))
 const CLAVE_INICIO = 'rivero-inicio'
 
 function leerOrden(): BloqueInicio[] {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { avisarSiFalla } from '../../../lib/consultas'
 import { supabase } from '../../../lib/supabase'
 import { mensajeError } from '../../../lib/consultas'
 import { hoyPY } from '../../../lib/fechas'
@@ -25,7 +26,7 @@ export function Competencias({ alumnoId, onMarca }: { alumnoId: string; onMarca?
 
   async function borrar(c: Competencia) {
     if (!confirm(`¿Borrar "${c.nombre}"?`)) return
-    await supabase.from('competencias').delete().eq('id', c.id)
+    avisarSiFalla(await supabase.from('competencias').delete().eq('id', c.id))
     cargar()
   }
 
@@ -190,7 +191,7 @@ export function Marcas({ alumnoId }: { alumnoId: string }) {
 
   async function borrar(m: Marca) {
     if (!confirm(`¿Borrar la marca de ${m.distancia}?`)) return
-    await supabase.from('marcas_personales').delete().eq('id', m.id)
+    avisarSiFalla(await supabase.from('marcas_personales').delete().eq('id', m.id))
     cargar()
   }
 

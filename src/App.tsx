@@ -56,6 +56,8 @@ const Anuncios = pantalla(() => import('./pages/entrenador/Anuncios'))
 const Grupos = pantalla(() => import('./pages/entrenador/Grupos'))
 const Plantillas = pantalla(() => import('./pages/entrenador/Plantillas'))
 const Asistencia = pantalla(() => import('./pages/entrenador/Asistencia'))
+const Equipo = pantalla(() => import('./pages/Equipo'))
+const Asistente = pantalla(() => import('./pages/entrenador/Asistente'))
 const TomarAsistencia = pantalla(() => import('./pages/entrenador/Asistencia').then((m) => ({ default: m.TomarAsistencia })))
 
 const pestanasEntrenador = (chat: number): Pestana[] => [
@@ -158,6 +160,8 @@ function RutasEntrenador({ miId }: { miId: string }) {
         <Route path="/finanzas" element={<Finanzas />} />
         <Route path="/tablero" element={<Tablero />} />
         <Route path="/resumen-semanal" element={<ResumenSemanal />} />
+        <Route path="/equipo" element={<Equipo />} />
+        <Route path="/asistente" element={<Asistente />} />
         <Route path="/perfil" element={<Perfil />} />
         <Route path="*" element={<Navigate to="/alumnos" replace />} />
       </Routes>
@@ -186,6 +190,7 @@ function RutasAlumno({ miId }: { miId: string }) {
         <Route path="/mi-anio" element={<MiAnio />} />
         <Route path="/carrera/:id" element={<ModoCarrera />} />
         <Route path="/pagos" element={<MisPagos />} />
+        <Route path="/equipo" element={<Equipo />} />
         <Route path="/perfil" element={<Perfil />} />
         <Route path="*" element={<Navigate to="/hoy" replace />} />
       </Routes>

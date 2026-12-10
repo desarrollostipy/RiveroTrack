@@ -159,6 +159,24 @@ export default function Alumnos() {
             ›
           </span>
         </Link>
+        <Link to="/asistente" className="flex min-h-14 items-center gap-2 rounded-2xl border border-borde bg-superficie px-3 font-semibold hover:border-azul">
+          <span className="text-2xl" aria-hidden="true">
+            🤖
+          </span>
+          <span className="leading-tight">
+            Asistente
+            <span className="block text-xs font-normal text-texto-2">Informe de la semana</span>
+          </span>
+        </Link>
+        <Link to="/equipo" className="flex min-h-14 items-center gap-2 rounded-2xl border border-borde bg-superficie px-3 font-semibold hover:border-azul">
+          <span className="text-2xl" aria-hidden="true">
+            👏
+          </span>
+          <span className="leading-tight">
+            Muro del equipo
+            <span className="block text-xs font-normal text-texto-2">Aplaudí a tus alumnos</span>
+          </span>
+        </Link>
         {tanda.length > 0 && (
           <Link
             to={`/evaluar/${tanda[0]}?n=${tanda.length}&cola=${tanda.slice(1).join(',')}`}
