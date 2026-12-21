@@ -23,7 +23,7 @@ export class ErrorPantalla extends Component<{ children: ReactNode }, { error: b
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="min-h-12 w-full rounded-xl bg-azul px-4 font-semibold text-white"
+          className="min-h-12 w-full rounded-xl bg-azul px-4 font-semibold text-sobre-azul"
         >
           🔄 Recargar
         </button>

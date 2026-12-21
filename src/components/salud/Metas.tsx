@@ -3,7 +3,7 @@ import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
 import { mensajeError } from '../../lib/consultas'
 import { diasEntre, hoyPY } from '../../lib/fechas'
-import { formatoDuracion, formatoFecha, formatoKm, leerDuracion, leerNumero } from '../../lib/formato'
+import { formatoDuracion, formatoFecha, formatoKm, leerDuracion, leerNumero, tipearDuracion } from '../../lib/formato'
 import type { Historial } from '../../lib/historial'
 import type { Meta } from '../../lib/salud'
 import { Boton, Campo, Hoja, MensajeError, Opciones, Tarjeta, Titulo, Vacio } from '../ui'
@@ -176,7 +176,7 @@ export function Metas({ alumnoId, h, editable = true }: { alumnoId: string; h: H
         {tipo === 'tiempo' && (
           <>
             <Opciones label="Distancia" valor={distancia} onChange={setDistancia} opciones={(['5K', '10K', '21K', '42K'] as const).map((d) => ({ valor: d, texto: d }))} />
-            <Campo id="meta-tiempo" label="Bajar de" placeholder="49:59" value={tiempo} onChange={(e) => setTiempo(e.target.value)} />
+            <Campo id="meta-tiempo" label="Bajar de" placeholder="49:59" inputMode="numeric" value={tiempo} onChange={(e) => setTiempo(tipearDuracion(e.target.value))} />
           </>
         )}
         {tipo === 'km' && <Campo id="meta-km" label="Kilómetros a sumar" inputMode="decimal" placeholder="300" value={km} onChange={(e) => setKm(e.target.value)} />}

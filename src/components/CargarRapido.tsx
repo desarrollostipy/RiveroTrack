@@ -15,15 +15,23 @@ export function CargarRapido() {
   const [abierta, setAbierta] = useState(false)
   const [extra, setExtra] = useState(false)
   const [deHoy, setDeHoy] = useState<SesionCompleta[] | null>(null)
+  const [fallo, setFallo] = useState(false)
   const hoy = hoyPY()
+
+  function buscar() {
+    setFallo(false)
+    setDeHoy(null)
+    const lunes = lunesDe(hoy)
+    cargarSemanas({ alumnoId: alumno.id, desde: lunes, hasta: lunes })
+      .then((s) => setDeHoy((s[0]?.sesiones ?? []).filter((x) => x.fecha === hoy && x.tipo !== 'descanso')))
+      // Sin conexión no se dice "hoy no tenés sesión": se ofrece reintentar.
+      .catch(() => setFallo(true))
+  }
 
   function abrir() {
     setAbierta(true)
     navigator.vibrate?.(10)
-    const lunes = lunesDe(hoy)
-    cargarSemanas({ alumnoId: alumno.id, desde: lunes, hasta: lunes })
-      .then((s) => setDeHoy((s[0]?.sesiones ?? []).filter((x) => x.fecha === hoy && x.tipo !== 'descanso')))
-      .catch(() => setDeHoy([]))
+    buscar()
   }
 
   const opcion = 'flex min-h-16 items-center gap-3 rounded-3xl border border-borde bg-superficie px-4 py-3 text-left font-semibold hover:border-azul/50'
@@ -39,7 +47,16 @@ export function CargarRapido() {
         +
       </button>
       <Hoja titulo="¿Qué querés cargar?" abierta={abierta} onCerrar={() => setAbierta(false)}>
-        {deHoy === null && <p className="text-sm text-texto-2">Buscando tu sesión de hoy…</p>}
+        {fallo ? (
+          <p className="flex items-center justify-between gap-2 rounded-2xl bg-superficie px-3 py-2 text-sm text-texto-2">
+            No se pudo buscar tu sesión de hoy (sin conexión).
+            <button type="button" onClick={buscar} className="min-h-11 shrink-0 font-semibold text-azul">
+              Reintentar
+            </button>
+          </p>
+        ) : (
+          deHoy === null && <p className="text-sm text-texto-2">Buscando tu sesión de hoy…</p>
+        )}
         {deHoy?.map((s) => (
           <Link key={s.id} to={`/registrar/${s.id}`} onClick={() => setAbierta(false)} className={`${opcion} !border-transparent boton-accion`}>
             <span className="text-2xl" aria-hidden="true">

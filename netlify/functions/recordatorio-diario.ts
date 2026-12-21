@@ -9,6 +9,15 @@ export const config = { schedule: '0 23 * * *' }
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 export default async () => {
+  try {
+    return await enviarRecordatorios()
+  } catch (e) {
+    console.error('recordatorio-diario', e)
+    return new Response('error', { status: 500 })
+  }
+}
+
+async function enviarRecordatorios() {
   const url = process.env.VITE_SUPABASE_URL
   const secreta = process.env.SUPABASE_SECRET_KEY
   if (!url || !secreta || !pushListo()) return new Response('sin configurar')
@@ -38,15 +47,13 @@ export default async () => {
     porPerfil.set(alumno.profile_id, [...(porPerfil.get(alumno.profile_id) ?? []), texto])
   }
 
-  let enviadas = 0
-  for (const [perfil, sesiones] of porPerfil) {
-    enviadas += await enviarA(db, [perfil], {
-      titulo: '🏃 Mañana tenés entrenamiento',
-      cuerpo: sesiones.join(' / '),
-      url: '/hoy',
-      etiqueta: `manana-${manana}`,
-    })
-  }
+  // En paralelo (una función programada tiene 30 segundos como máximo).
+  const resultados = await Promise.allSettled(
+    [...porPerfil].map(([perfil, sesiones]) =>
+      enviarA(db, [perfil], { titulo: '🏃 Mañana tenés entrenamiento', cuerpo: sesiones.join(' / '), url: '/hoy', etiqueta: `manana-${manana}` }),
+    ),
+  )
+  let enviadas = resultados.reduce((t, r) => t + (r.status === 'fulfilled' ? r.value : 0), 0)
   enviadas += await avisoCiclo(db, hoy)
   return new Response(`Avisos enviados: ${enviadas}`)
 }
@@ -62,12 +69,19 @@ async function avisoCiclo(db: SupabaseClient, hoy: string) {
     .eq('aviso_previo', true)
     .eq('pausado', false)
     .in('anticonceptivo', ['ninguno', 'diu_cobre'])
+  const lista = (perfiles ?? []) as Record<string, any>[]
+  if (!lista.length) return 0
+  // Todos los inicios de una sola vez (no una consulta por alumna).
+  const { data: todos } = await db
+    .from('ciclos_menstruales')
+    .select('alumno_id, fecha_inicio')
+    .in('alumno_id', lista.map((p) => p.alumno_id))
+    .order('fecha_inicio', { ascending: false })
   let enviadas = 0
-  for (const p of (perfiles ?? []) as Record<string, any>[]) {
+  for (const p of lista) {
     const alumno = Array.isArray(p.alumnos) ? p.alumnos[0] : p.alumnos
     if (!alumno?.profile_id || !alumno.activo || alumno.sexo !== 'F') continue
-    const { data: regs } = await db.from('ciclos_menstruales').select('fecha_inicio').eq('alumno_id', p.alumno_id).order('fecha_inicio', { ascending: false }).limit(7)
-    const inicios = ((regs ?? []) as { fecha_inicio: string }[]).map((r) => r.fecha_inicio)
+    const inicios = ((todos ?? []) as { alumno_id: string; fecha_inicio: string }[]).filter((r) => r.alumno_id === p.alumno_id).slice(0, 7).map((r) => r.fecha_inicio)
     if (!inicios.length) continue
     // Promedio de sus últimos ciclos (o lo que ella indicó, o 28 días).
     const ds = inicios.slice(1).map((x, i) => diasEntre(x, inicios[i])).filter((x) => x >= 18 && x <= 60)

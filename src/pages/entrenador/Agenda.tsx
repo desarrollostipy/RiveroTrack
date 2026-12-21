@@ -99,7 +99,7 @@ export default function Agenda() {
       </div>
 
       {grupales.map((g) => (
-        <Link key={g.id} to={`/asistencia/${g.id}`} className="flex items-center gap-3 rounded-2xl bg-azul px-4 py-3 text-white">
+        <Link key={g.id} to={`/asistencia/${g.id}`} className="flex items-center gap-3 rounded-2xl bg-azul px-4 py-3 text-sobre-azul">
           <span className="text-2xl" aria-hidden="true">
             📍
           </span>
@@ -173,7 +173,7 @@ export default function Agenda() {
                       {extras
                         .filter((x) => x.alumno_id === f.alumnoId)
                         .map((x) => (
-                          <p key={x.id} className="mt-1 text-sm text-[#0F6E78]">
+                          <p key={x.id} className="mt-1 text-sm text-pista">
                             {DEPORTES[x.deporte].emoji} {nombreActividad(x)} · {x.duracion_min} min
                           </p>
                         ))}

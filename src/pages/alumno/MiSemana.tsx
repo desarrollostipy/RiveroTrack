@@ -41,11 +41,18 @@ export default function MiSemana() {
     // Si ya se vio esta semana, se muestra al instante y se actualiza de fondo.
     const guardada = semanasEnMemoria(consulta)
     setSemana(guardada ? (guardada[0] ?? null) : undefined)
-    cargarSemanas(consulta).then(([s]) => setSemana(s ?? null))
+    // Si se cambia de semana rápido, una respuesta vieja no pisa la nueva.
+    let vigente = true
+    cargarSemanas(consulta)
+      .then(([s]) => vigente && setSemana(s ?? null))
+      .catch(() => vigente && setSemana((x) => (x === undefined ? null : x)))
     // Precargar las semanas vecinas para que las flechas respondan al instante.
     for (const d of [-7, 7]) {
       const vecina = { alumnoId: alumno.id, desde: sumarDias(lunes, d), hasta: sumarDias(lunes, d) }
       if (!semanasEnMemoria(vecina)) cargarSemanas(vecina).catch(() => {})
+    }
+    return () => {
+      vigente = false
     }
   }, [alumno.id, lunes])
 
@@ -54,7 +61,7 @@ export default function MiSemana() {
     competencias,
     (semana?.sesiones ?? []).filter((s) => s.registro).map((s) => ({ fecha: s.fecha, distancia_km: s.registro!.distancia_km })),
   )
-  const base = semana ? resumenSemana(semana.sesiones) : null
+  const base = semana ? resumenSemana(semana.sesiones, extras) : null
   const r = base ? { ...base, kmReal: base.kmReal + kmComp } : null
   const semanaActual = lunesDe(hoy)
 
@@ -135,7 +142,7 @@ export default function MiSemana() {
               s.fecha <= hoy && s.fecha >= sumarDias(hoy, -6) ? (
                 <Link
                   to={`/registrar/${s.id}`}
-                  className={`flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold ${s.registro ? 'text-azul' : 'bg-azul text-white'}`}
+                  className={`flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold ${s.registro ? 'text-azul' : 'bg-azul text-sobre-azul'}`}
                 >
                   {s.registro ? 'Editar' : 'Registrar'}
                 </Link>

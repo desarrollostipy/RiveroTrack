@@ -175,13 +175,15 @@ export default function EditorPlan() {
     setEstadoGuardado('')
     setError('')
     setAviso('')
-    Promise.all([cargarAlumno(alumnoId!), cargarSemanas({ alumnoId: alumnoId!, desde: lunes, hasta: lunes })]).then(([a, [s]]) => {
-      if (!vigente) return
-      setAlumno(a)
-      setPlan(s ?? null)
-      setNota(s?.nota_semana ?? '')
-      setSesiones((s?.sesiones ?? []).map((x) => aBorrador(x, !!x.registro)))
-    })
+    Promise.all([cargarAlumno(alumnoId!), cargarSemanas({ alumnoId: alumnoId!, desde: lunes, hasta: lunes })])
+      .then(([a, [s]]) => {
+        if (!vigente) return
+        setAlumno(a)
+        setPlan(s ?? null)
+        setNota(s?.nota_semana ?? '')
+        setSesiones((s?.sesiones ?? []).map((x) => aBorrador(x, !!x.registro)))
+      })
+      .catch(() => vigente && setError('No se pudo abrir el plan. Revisá la conexión y volvé a entrar.'))
     return () => {
       vigente = false
     }
@@ -207,16 +209,20 @@ export default function EditorPlan() {
   }, [recargarCarreras])
 
   // ---------- Guardado automático ----------
-  const estado = useRef({ plan, sesiones, nota, borrados })
-  estado.current = { plan, sesiones, nota, borrados }
+  const estado = useRef({ plan, sesiones, nota, borrados, clave: `${alumnoId}|${lunes}` })
+  estado.current = { plan, sesiones, nota, borrados, clave: `${alumnoId}|${lunes}` }
   const guardando = useRef<Promise<Plan | null> | null>(null)
   const temporizador = useRef<number | undefined>(undefined)
 
   const guardarAhora = useCallback(async (): Promise<Plan | null> => {
     window.clearTimeout(temporizador.current)
+    // Se copia lo que hay AHORA: si se sale o se cambia de semana mientras espera el
+    // guardado anterior, se guarda esta semana y no la que se está abriendo.
+    const foto = estado.current
     if (guardando.current) await guardando.current
     const tarea = (async () => {
-      const { plan: p, sesiones: ss, nota: n, borrados: bs } = estado.current
+      const misma = estado.current.clave === `${alumnoId}|${lunes}`
+      const { plan: p, sesiones: ss, nota: n, borrados: bs } = misma ? estado.current : foto
       if (!ss) return p
       setEstadoGuardado('guardando')
       try {
@@ -458,7 +464,7 @@ export default function EditorPlan() {
             plan?.estado === 'publicado' ? (
               <span className="font-semibold text-ok">Publicado · el alumno ya lo ve</span>
             ) : (
-              <span className="font-semibold text-parcial">Borrador · el alumno no lo ve</span>
+              <span className="font-semibold text-parcial-tinta">Borrador · el alumno no lo ve</span>
             )
           }
           onAnterior={() => irASemana(sumarDias(lunes, -7))}
@@ -824,12 +830,12 @@ function BloqueCarrera({
             {elegida.lugar ? ` · ${elegida.lugar}` : ''}
           </p>
           {elegida.tiempo_objetivo_seg && <p className="text-texto-2">Objetivo: {formatoDuracion(elegida.tiempo_objetivo_seg)}</p>}
-          {elegida.fecha !== b.fecha && <p className="font-semibold text-parcial">⚠️ Esta carrera es el {formatoFecha(elegida.fecha)}, no este día.</p>}
+          {elegida.fecha !== b.fecha && <p className="font-semibold text-parcial-tinta">⚠️ Esta carrera es el {formatoFecha(elegida.fecha)}, no este día.</p>}
           {elegida.estado === 'propuesta' && <p className="text-texto-2">El alumno la propuso y todavía no la aprobaste (Competencias).</p>}
           <p className="mt-1 text-texto-2">El alumno ve el modo carrera (ritmos, estrategia y clima) desde este día del plan.</p>
         </div>
       )}
-      {!b.competenciaId && opciones.length > 0 && <p className="text-sm font-semibold text-parcial">Falta elegir qué carrera corre.</p>}
+      {!b.competenciaId && opciones.length > 0 && <p className="text-sm font-semibold text-parcial-tinta">Falta elegir qué carrera corre.</p>}
       {nueva ? (
         <div className="flex flex-col gap-2 rounded-xl bg-superficie p-3">
           <p className="text-sm font-semibold">Nueva carrera para el {formatoFecha(b.fecha)}</p>
@@ -884,7 +890,7 @@ function BloqueReps({ b, cambiar }: { b: Borrador; cambiar: (c: Partial<Borrador
             key={m}
             type="button"
             onClick={() => cambiar({ repM: String(m) })}
-            className={`rounded-full border px-3 py-1 text-xs font-semibold ${b.repM === String(m) ? 'border-azul bg-azul text-white' : 'border-borde bg-superficie'}`}
+            className={`rounded-full border px-3 py-1 text-xs font-semibold ${b.repM === String(m) ? 'border-azul bg-azul text-sobre-azul' : 'border-borde bg-superficie'}`}
           >
             {m >= 1000 ? `${m / 1000} km` : `${m} m`}
           </button>
@@ -911,7 +917,7 @@ function BloqueReps({ b, cambiar }: { b: Borrador; cambiar: (c: Partial<Borrador
               type="button"
               aria-pressed={b.recTipo === r.valor}
               onClick={() => cambiar({ recTipo: r.valor })}
-              className={`min-h-11 rounded-xl border px-3 text-sm font-semibold ${b.recTipo === r.valor ? 'border-azul bg-azul text-white' : 'border-borde bg-superficie'}`}
+              className={`min-h-11 rounded-xl border px-3 text-sm font-semibold ${b.recTipo === r.valor ? 'border-azul bg-azul text-sobre-azul' : 'border-borde bg-superficie'}`}
             >
               {r.texto}
             </button>

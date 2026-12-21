@@ -4,6 +4,7 @@ import { ChipExtra } from './ActividadesExtra'
 import { kmCorridos } from '../lib/extras'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { useSesion } from '../lib/sesion'
 import { cargarTipos } from '../lib/consultas'
 import { leerFartlek } from '../lib/fartlek'
 import { estadoDia, TEXTO_ESTADO, type EstadoDia } from '../lib/calculos'
@@ -23,9 +24,9 @@ export function useTipos() {
 }
 
 const ESTILO_CUADRO: Record<EstadoDia, string> = {
-  cumplio: 'bg-ok text-white border-ok',
+  cumplio: 'bg-ok text-sobre-ok border-ok',
   parcial: 'bg-parcial text-[#0B1B3A] border-parcial',
-  no_cumplio: 'bg-mal text-white border-mal',
+  no_cumplio: 'bg-mal text-sobre-mal border-mal',
   por_evaluar: 'bg-superficie text-azul border-azul border-2',
   sin_registro: 'bg-mal/15 text-mal border-mal/30',
   hoy: 'bg-superficie text-tinta border-marino border-2',
@@ -145,6 +146,8 @@ export function ListaDias({
   onBorrarExtra?: (a: ActividadExtra) => void
 }) {
   const { tipo } = useTipos()
+  // El modo carrera es del alumno; el entrenador va al plan de esa carrera.
+  const esEntrenador = useSesion().perfil?.rol === 'entrenador'
   return (
     <ul className="flex flex-col gap-2">
       {diasDeSemana(lunes).map((fecha, i) => {
@@ -155,7 +158,7 @@ export function ListaDias({
           <li key={fecha} className={`rounded-2xl border bg-superficie p-3 ${esHoy ? 'border-azul ring-2 ring-azul/20' : 'border-borde'}`}>
             <p className="mb-1 text-sm font-semibold">
               {DIAS[i]} <span className="font-normal text-texto-2">{formatoFecha(fecha)}</span>
-              {esHoy && <span className="ml-2 rounded-full bg-azul px-2 py-0.5 text-xs text-white">Hoy</span>}
+              {esHoy && <span className="ml-2 rounded-full bg-azul px-2 py-0.5 text-xs text-sobre-azul">Hoy</span>}
             </p>
             {delDia.length === 0 && extrasDia.length === 0 && <p className="text-sm text-texto-2">Descanso</p>}
             <div className="flex flex-col divide-y divide-borde">
@@ -170,8 +173,8 @@ export function ListaDias({
                     </div>
                     <ObjetivosSesion s={s} />
                     {s.competencia_id && (
-                      <Link to={`/carrera/${s.competencia_id}`} className="self-start text-sm font-semibold text-azul">
-                        🏁 Ver la carrera (modo carrera) ›
+                      <Link to={esEntrenador ? `/plan-carrera/${s.competencia_id}` : `/carrera/${s.competencia_id}`} className="self-start text-sm font-semibold text-azul">
+                        🏁 {esEntrenador ? 'Ver el plan de la carrera' : 'Ver la carrera (modo carrera)'} ›
                       </Link>
                     )}
                     {s.tipo !== 'descanso' && (
@@ -196,7 +199,7 @@ export function ListaDias({
               </div>
             )}
             {onAgregarExtra && fecha <= hoy && (
-              <button type="button" onClick={() => onAgregarExtra(fecha)} className="mt-2 min-h-9 text-sm font-semibold text-[#0F6E78]">
+              <button type="button" onClick={() => onAgregarExtra(fecha)} className="mt-2 min-h-11 text-sm font-semibold text-pista">
                 {delDia.some((s) => s.tipo !== 'descanso') ? '+ Actividad extra' : '+ Cargar carrera o actividad (día de descanso)'}
               </button>
             )}

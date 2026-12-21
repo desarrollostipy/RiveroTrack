@@ -72,7 +72,7 @@ export function FichaMedica({ alumnoId }: { alumnoId: string }) {
               </span>
               <span className="block font-mono">{ficha.contacto_telefono}</span>
             </span>
-            <span className="rounded-xl bg-mal px-3 py-2 text-sm font-semibold text-white">Llamar</span>
+            <span className="rounded-xl bg-mal px-3 py-2 text-sm font-semibold text-sobre-mal">Llamar</span>
           </a>
         ) : (
           <p className="mb-3 rounded-xl bg-parcial/20 p-3 text-sm">⚠️ Falta el contacto de emergencia.</p>

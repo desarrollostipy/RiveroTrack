@@ -13,7 +13,7 @@ export function ConPestanas({ pestanas, central }: { pestanas: Pestana[]; centra
       <NavLink
         to={p.a}
         className={({ isActive }) =>
-          `group flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.68rem] font-semibold ${
+          `group flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-semibold ${
             isActive ? 'text-tinta' : 'text-texto-2 hover:text-tinta'
           }`
         }
@@ -27,7 +27,7 @@ export function ConPestanas({ pestanas, central }: { pestanas: Pestana[]; centra
             >
               {p.icono}
               {p.aviso ? (
-                <span className="absolute -right-1 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-mal px-1 text-[0.65rem] font-bold text-white ring-2 ring-superficie">
+                <span className="absolute -right-1 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-mal px-1 text-[0.65rem] font-bold text-sobre-mal ring-2 ring-superficie">
                   {p.aviso > 9 ? '9+' : p.aviso}
                 </span>
               ) : null}

@@ -4,7 +4,7 @@ import { mensajeError } from '../lib/consultas'
 import { notificar } from '../lib/push'
 import { llamarFuncion } from '../lib/api'
 import { diasEntre, hoyPY } from '../lib/fechas'
-import { formatoDuracion, formatoFecha, leerDuracion, leerNumero, miles } from '../lib/formato'
+import { formatoDuracion, formatoFecha, leerDuracion, leerNumero, miles, tipearDuracion } from '../lib/formato'
 import type { Competencia } from '../lib/tipos'
 import { DISCIPLINAS, disciplinaDe, errorDistanciaComp, leerDistanciaComp, textoDistanciaComp, textoRitmoComp, valorDistanciaComp, type Disciplina } from '../lib/disciplinas'
 import { AreaTexto, Boton, Campo, MensajeError } from './ui'
@@ -13,8 +13,8 @@ import { AreaTexto, Boton, Campo, MensajeError } from './ui'
 
 const ESTADO = {
   propuesta: { texto: 'Esperando aprobación', clase: 'bg-parcial text-[#0B1B3A]' },
-  aprobada: { texto: 'Aprobada', clase: 'bg-ok text-white' },
-  rechazada: { texto: 'No aprobada', clase: 'bg-mal text-white' },
+  aprobada: { texto: 'Aprobada', clase: 'bg-ok text-sobre-ok' },
+  rechazada: { texto: 'No aprobada', clase: 'bg-mal text-sobre-mal' },
 } as const
 
 export function EstadoCompetencia({ c }: { c: Competencia }) {
@@ -57,7 +57,7 @@ export function DetalleCompetencia({ c, nombreAlumno, children }: { c: Competenc
             <span className="block text-xs text-texto-2">{faltan === 1 ? 'día' : 'días'}</span>
           </p>
         ) : faltan === 0 && c.estado !== 'rechazada' && !c.resultado_tiempo_seg ? (
-          <p className="shrink-0 rounded-full bg-azul px-3 py-1 font-titulo font-extrabold text-white">¡Hoy!</p>
+          <p className="shrink-0 rounded-full bg-azul px-3 py-1 font-titulo font-extrabold text-sobre-azul">¡Hoy!</p>
         ) : null}
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -192,7 +192,7 @@ export function FormResultado({ c, onListo, onCancelar }: { c: Competencia; onLi
         {garmin && <p className="text-sm font-semibold text-ok">{garmin}</p>}
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Campo id={`res-t-${c.id}`} label="Tiempo final" placeholder="48:30" value={tiempo} onChange={(e) => setTiempo(e.target.value)} />
+        <Campo id={`res-t-${c.id}`} label="Tiempo final" placeholder="48:30" inputMode="numeric" value={tiempo} onChange={(e) => setTiempo(tipearDuracion(e.target.value))} />
         <Campo id={`res-k-${c.id}`} label={`Distancia (${unidad})`} inputMode="decimal" placeholder={unidad === 'm' ? '1500' : '10'} value={km} onChange={(e) => setKm(e.target.value)} />
       </div>
       <fieldset className="flex flex-col gap-2">
@@ -278,7 +278,7 @@ export function OpcionesDistancia({ valor, onChange, disciplina = 'running' }: {
             key={n}
             type="button"
             onClick={() => onChange(v)}
-            className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${valor === v ? 'border-transparent bg-azul text-white' : 'border-borde bg-superficie'}`}
+            className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${valor === v ? 'border-transparent bg-azul text-sobre-azul' : 'border-borde bg-superficie'}`}
           >
             {texto}
           </button>
@@ -312,4 +312,3 @@ export function SelectorDisciplina({ valor, onChange }: { valor: Disciplina; onC
     </div>
   )
 }
-export const leerKm = (t: string) => leerNumero(t)

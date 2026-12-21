@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase'
 import { cargarAlumno, mensajeError } from '../../lib/consultas'
 import { estadoDeuda } from '../../lib/calculos'
 import { diasEntre, edad, fechaLarga, hoyPY } from '../../lib/fechas'
-import { conSigno, formatoFecha, formatoPeso, leerNumero } from '../../lib/formato'
+import { conSigno, fechaPY, formatoFecha, formatoPeso, leerNumero } from '../../lib/formato'
 import type { Alumno, Cuota, Medicion, Pago } from '../../lib/tipos'
 import { Pantalla } from '../../components/Pantalla'
 import { Logros, useHistorial } from '../../components/Logros'
@@ -87,7 +87,7 @@ export default function FichaAlumno() {
       <button
         type="button"
         onClick={() => setTab('pagos')}
-        className={`min-h-11 rounded-2xl px-4 py-3 text-left ${deuda.vencidas.length ? 'bg-mal text-white' : 'bg-ok/10 text-ok'}`}
+        className={`min-h-11 rounded-2xl px-4 py-3 text-left ${deuda.vencidas.length ? 'bg-mal text-sobre-mal' : 'bg-ok/10 text-ok'}`}
       >
         <p className="font-semibold">{deuda.titulo}</p>
         {deuda.vencidas.length > 0 && <p className="text-sm opacity-90">{deuda.texto}</p>}
@@ -124,7 +124,7 @@ export default function FichaAlumno() {
       )}
 
       <Acceso alumno={alumno} onCambio={cargar} />
-      <p className="text-center text-xs text-texto-2">Alta: {fechaLarga(alumno.created_at.slice(0, 10))}</p>
+      <p className="text-center text-xs text-texto-2">Alta: {fechaLarga(fechaPY(alumno.created_at))}</p>
     </Pantalla>
   )
 }

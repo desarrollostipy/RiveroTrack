@@ -139,7 +139,7 @@ export default function PlanCarrera() {
           <MensajeError>{error}</MensajeError>
           <MensajeOk>{ok}</MensajeOk>
           {ok ? (
-            <Link to={`/alumnos/${c.alumno_id}/plan`} className="flex min-h-12 items-center justify-center rounded-xl bg-azul font-semibold text-white">
+            <Link to={`/alumnos/${c.alumno_id}/plan`} className="flex min-h-12 items-center justify-center rounded-xl bg-azul font-semibold text-sobre-azul">
               Ir al plan de {nombre.split(' ')[0]}
             </Link>
           ) : (

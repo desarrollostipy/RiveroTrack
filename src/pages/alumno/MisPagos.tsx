@@ -51,7 +51,7 @@ export default function MisPagos() {
   return (
     <Pantalla titulo="💳 Mis pagos" volver="/perfil">
       <MensajeOk>{aviso}</MensajeOk>
-      <div className={`rounded-2xl p-4 ${deuda ? 'bg-mal text-white' : 'bg-ok/15 text-ok'}`}>
+      <div className={`rounded-2xl p-4 ${deuda ? 'bg-mal text-sobre-mal' : 'bg-ok/15 text-ok'}`}>
         <p className="text-sm opacity-90">{deuda ? 'Tenés pendiente' : 'Estás al día'}</p>
         <p className="font-titulo text-3xl font-extrabold">{deuda ? formatoGs(deuda) : '✓'}</p>
         {deuda > 0 && <p className="text-sm opacity-90">{pendientes.map((c) => nombreMes(c.periodo)).join(', ')}</p>}
@@ -77,7 +77,7 @@ export default function MisPagos() {
                     .filter((q) => c.cuota_ids.includes(q.id))
                     .map((q) => nombreMes(q.periodo))
                     .join(', ')}{' '}
-                  · enviado el {formatoFecha(c.created_at.slice(0, 10))}
+                  · enviado el {formatoFecha(c.created_at)}
                 </p>
                 {c.estado === 'rechazado' && c.motivo && <p className="mt-1 text-sm font-semibold text-mal">Motivo: {c.motivo}</p>}
                 <div className="mt-2 flex gap-2">

@@ -1,5 +1,6 @@
 // Cobros: comprobantes de transferencia que sube el alumno y exportación a Excel.
 import { supabase } from './supabase'
+import { hoyPY } from './fechas'
 import type { Alumno, Cuota, Pago } from './tipos'
 
 export type Comprobante = {
@@ -57,6 +58,9 @@ export async function exportarExcel() {
     supabase.from('pagos').select('*').order('fecha', { ascending: false }),
     supabase.from('comprobantes_pago').select('*').order('created_at', { ascending: false }),
   ])
+  // Un respaldo incompleto es peor que ninguno: si falla una parte, no se descarga.
+  const fallo = [a, c, p, k].find((r) => r.error)
+  if (fallo) throw new Error('No se pudieron leer todos los datos. Revisá la conexión y probá de nuevo.')
   const alumnos = (a.data ?? []) as Alumno[]
   const nombre = (id: string) => alumnos.find((x) => x.id === id)?.nombre ?? ''
   const fecha = (iso: string | null) => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`) : null)
@@ -103,5 +107,5 @@ export async function exportarExcel() {
     },
   ]
   const { default: writeXlsxFile } = await import('write-excel-file/browser')
-  await writeXlsxFile(hojas, {}).toFile(`rivero-cuentas-${new Date().toISOString().slice(0, 10)}.xlsx`)
+  await writeXlsxFile(hojas, {}).toFile(`rivero-cuentas-${hoyPY()}.xlsx`)
 }

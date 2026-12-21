@@ -27,6 +27,9 @@ export default async (req: Request) => {
   try {
     const pedido = await req.json()
     if (pedido.accion === 'cargar') {
+      // En la app real los alumnos de prueba (PIN conocido) quedan bloqueados salvo que se habiliten a propósito.
+      if (process.env.PERMITIR_DATOS_PRUEBA !== 'si')
+        return respuesta({ error: 'Cargar alumnos de prueba está desactivado en la app real. Borrar los existentes sí se puede.' }, 403)
       const nombre = await cargarAlumnoPrueba(db, Number(pedido.indice), await entrenadorId(db))
       return respuesta({ ok: true, nombre })
     }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
-import { formatoDuracion, formatoKm, formatoRitmo, leerDuracion, leerNumero } from '../lib/formato'
+import { formatoDuracion, formatoKm, formatoRitmo, leerDuracion, leerNumero, tipearDuracion } from '../lib/formato'
 import { Pantalla } from '../components/Pantalla'
 import { Campo, Opciones, Tarjeta, Titulo } from '../components/ui'
 
@@ -86,7 +86,7 @@ export default function Calculadora() {
           opciones={[...DISTANCIAS.map((d) => ({ valor: d.valor, texto: d.texto })), { valor: 'otra', texto: 'Otra' }]}
         />
         {dist === 'otra' && <Campo id="calc-km" label="Distancia (km)" inputMode="decimal" value={otra} onChange={(e) => setOtra(e.target.value)} />}
-        <Campo id="calc-tiempo" label="Tiempo" placeholder="50:00 o 1:45:30" value={tiempo} onChange={(e) => setTiempo(e.target.value)} />
+        <Campo id="calc-tiempo" label="Tiempo" placeholder="50:00 o 1:45:30" inputMode="numeric" value={tiempo} onChange={(e) => setTiempo(tipearDuracion(e.target.value))} />
         {km && seg ? <p className="text-sm">Ritmo: <strong className="font-mono">{formatoRitmo(seg / km)}/km</strong></p> : null}
       </Tarjeta>
 

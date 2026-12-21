@@ -119,8 +119,12 @@ function TarjetaSolicitud({
     if (parecido) setVincular(parecido.id)
   }, [sinAcceso, s.nombre, mismaCi])
 
+  const nombreDistinto = !!mismaCi && mismaCi.nombre.trim().toLowerCase() !== s.nombre.trim().toLowerCase()
+  const [confirmado, setConfirmado] = useState(false)
+
   async function aceptar() {
     setError('')
+    if (mismaCi && !confirmado) return setError(`Confirmá que ${s.nombre} es la misma persona que ${mismaCi.nombre} antes de vincularla.`)
     const d = Number(dia)
     if (!Number.isInteger(d) || d < 1 || d > 28) return setError('El día de vencimiento va de 1 a 28.')
     setTrabajando(true)
@@ -198,9 +202,17 @@ function TarjetaSolicitud({
           <Campo id={`dia-${s.id}`} label="Vence el día (1 a 28)" inputMode="numeric" value={dia} onChange={(e) => setDia(e.target.value.replace(/\D/g, ''))} />
         </div>
         {mismaCi ? (
-          <p className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">
-            Ya tenías cargada la ficha de <strong>{mismaCi.nombre}</strong> con la CI {s.ci}: al aceptar se vincula a esa ficha, sin duplicarla.
-          </p>
+          <div className={`rounded-xl px-3 py-2 text-sm ${nombreDistinto ? 'bg-mal/10 text-mal' : 'bg-ok/10 text-ok'}`}>
+            <p>
+              Ya tenías cargada la ficha de <strong>{mismaCi.nombre}</strong> con la CI {s.ci}. Al aceptar, esta persona entra a esa ficha con todo su
+              historial (salud, pagos, sesiones).
+              {nombreDistinto && ' ⚠️ El nombre no coincide: verificá por teléfono que sea la misma persona.'}
+            </p>
+            <label className="mt-2 flex min-h-11 items-center gap-2 font-semibold">
+              <input type="checkbox" className="h-5 w-5" checked={confirmado} onChange={(e) => setConfirmado(e.target.checked)} />
+              Confirmo que es la misma persona
+            </label>
+          </div>
         ) : sinAcceso.some((a) => !a.ci) && (
           <Selector
             id={`vinc-${s.id}`}

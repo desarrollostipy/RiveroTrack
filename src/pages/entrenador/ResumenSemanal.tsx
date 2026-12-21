@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { supabase } from '../../lib/supabase'
 import { cargarSemanas } from '../../lib/consultas'
-import { hoyPY, lunesDe, rangoSemana, sumarDias } from '../../lib/fechas'
+import { diaSemana, hoyPY, lunesDe, rangoSemana, sumarDias } from '../../lib/fechas'
+import { cargarCarrerasExtra, type ActividadExtra } from '../../lib/extras'
 import { formatoKm, formatoRitmo } from '../../lib/formato'
 import { cargarEvalSemanas, RESULTADO_SEMANA, numerosSemana, SENSACION, type EvalSemana, type Resumen } from '../../lib/evaluacionSemana'
 import type { Alumno, SemanaCompleta } from '../../lib/tipos'
@@ -20,12 +21,13 @@ export default function ResumenSemanal() {
   const navigate = useNavigate()
   const hoy = hoyPY()
   // Por defecto, la semana pasada si hoy es lunes o martes (la que se evalúa); si no, la actual.
-  const porDefecto = [1, 2].includes(new Date(`${hoy}T12:00:00`).getDay()) ? sumarDias(lunesDe(hoy), -7) : lunesDe(hoy)
+  const porDefecto = diaSemana(hoy) <= 1 ? sumarDias(lunesDe(hoy), -7) : lunesDe(hoy)
   const lunes = lunesDe(params.get('semana') || porDefecto)
   const [alumnos, setAlumnos] = useState<Alumno[] | null>(null)
   const [semanas, setSemanas] = useState<SemanaCompleta[]>([])
   const [evals, setEvals] = useState<EvalSemana[] | null>([])
   const [perfiles, setPerfiles] = useState<Record<string, Perfil>>({})
+  const [extras, setExtras] = useState<ActividadExtra[]>([])
   const [filtro, setFiltro] = useState<'pendientes' | 'todos'>('pendientes')
   const [abierto, setAbierto] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -37,14 +39,16 @@ export default function ResumenSemanal() {
     setAlumnos(null)
     ;(async () => {
       try {
-        const [a, s, e, pr] = await Promise.all([
+        const [a, s, e, pr, ex] = await Promise.all([
           supabase.from('alumnos').select('*').eq('activo', true).order('nombre'),
           cargarSemanas({ desde: lunes, hasta: lunes }),
           cargarEvalSemanas(lunes),
           supabase.from('profiles').select('*').eq('rol', 'alumno'),
+          cargarCarrerasExtra(lunes, sumarDias(lunes, 6)),
         ])
         if (a.error) throw a.error
         if (!vigente) return
+        setExtras(ex)
         setSemanas(s)
         setEvals(e)
         setPerfiles(Object.fromEntries(((pr.data ?? []) as Perfil[]).map((p) => [p.id, p])))
@@ -62,9 +66,9 @@ export default function ResumenSemanal() {
     () =>
       (alumnos ?? []).map((a) => {
         const sem = semanas.find((s) => s.alumno_id === a.id)
-        return { a, sem, r: numerosSemana(sem, hoy), ev: evals?.find((x) => x.alumno_id === a.id) ?? null }
+        return { a, sem, r: numerosSemana(sem, hoy, extras.filter((x) => x.alumno_id === a.id)), ev: evals?.find((x) => x.alumno_id === a.id) ?? null }
       }),
-    [alumnos, semanas, evals, hoy],
+    [alumnos, semanas, evals, extras, hoy],
   )
 
   const conPlan = filas.filter((f) => f.r.sesPlan > 0)

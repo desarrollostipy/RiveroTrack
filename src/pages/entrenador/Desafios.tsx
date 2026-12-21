@@ -18,12 +18,42 @@ const SUGERENCIAS: { titulo: string; emoji: string; tipo: TipoDesafio; meta: num
   { titulo: 'Presente en 4 grupales', emoji: '📍', tipo: 'grupales', meta: 4 },
 ]
 
+type FilaAvance = { alumno_id: string; nombre: string; km: number; sesiones: number; dias: number }
+
+/** Quiénes cumplieron el desafío (y quiénes están cerca, si el mes sigue). */
+function Ganadores({ d, filas, terminado }: { d: Desafio; filas: FilaAvance[]; terminado: boolean }) {
+  if (d.tipo === 'grupales' || !filas.length) return null
+  const meta = Number(d.meta)
+  const valor = (f: FilaAvance) => Number(d.tipo === 'km' ? f.km : d.tipo === 'sesiones' ? f.sesiones : f.dias)
+  const nombre = (f: FilaAvance) => f.nombre.split(' ')[0]
+  const ganaron = filas.filter((f) => valor(f) >= meta).sort((a, b) => valor(b) - valor(a))
+  const cerca = terminado ? [] : filas.filter((f) => valor(f) < meta && valor(f) >= meta * 0.75).sort((a, b) => valor(b) - valor(a))
+  return (
+    <div className="mt-1 text-sm">
+      {ganaron.length > 0 ? (
+        <p>
+          <span className="font-semibold text-ok">🏆 {ganaron.length} {ganaron.length === 1 ? 'lo cumplió' : 'lo cumplieron'}:</span> {ganaron.map(nombre).join(', ')}
+        </p>
+      ) : (
+        <p className="text-texto-2">{terminado ? 'Nadie lo cumplió.' : 'Todavía nadie lo cumplió.'}</p>
+      )}
+      {cerca.length > 0 && (
+        <p className="text-texto-2">
+          Cerca: {cerca.map((f) => `${nombre(f)} (${formatoKm(valor(f))})`).join(', ')}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** Desafíos del mes: el entrenador los crea y los alumnos ganan la insignia. */
 export default function Desafios() {
   const hoy = hoyPY()
   const mesActual = primerDiaMes(hoy)
   const { grupos, grupo } = useGrupos()
   const [lista, setLista] = useState<Desafio[] | null>(null)
+  const [avances, setAvances] = useState<Record<string, FilaAvance[]>>({})
+  const [grupoDe, setGrupoDe] = useState<Record<string, string | null>>({})
   const [abierta, setAbierta] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [emoji, setEmoji] = useState('🏅')
@@ -36,7 +66,16 @@ export default function Desafios() {
 
   const cargar = useCallback(async () => {
     const { data } = await supabase.from('desafios').select('*').gte('mes', sumarMeses(mesActual, -6)).order('mes', { ascending: false }).order('created_at')
-    setLista((data ?? []) as Desafio[])
+    const ds = (data ?? []) as Desafio[]
+    setLista(ds)
+    // Avance de cada alumno en cada mes (km, sesiones y días), para ver quién ganó.
+    const meses = [...new Set(ds.map((d) => d.mes))]
+    const [al, ...rankings] = await Promise.all([
+      supabase.from('alumnos').select('id, grupo_id').eq('activo', true),
+      ...meses.map((m) => supabase.rpc('ranking_mes', { p_mes: m })),
+    ])
+    setGrupoDe(Object.fromEntries(((al.data ?? []) as { id: string; grupo_id: string | null }[]).map((a) => [a.id, a.grupo_id])))
+    setAvances(Object.fromEntries(meses.map((m, i) => [m, ((rankings[i].data ?? []) as FilaAvance[])])))
   }, [mesActual])
 
   useEffect(() => {
@@ -109,6 +148,7 @@ export default function Desafios() {
                         {TIPOS_DESAFIO[d.tipo].texto}: {formatoKm(Number(d.meta))} {TIPOS_DESAFIO[d.tipo].unidad}
                       </p>
                       <EtiquetaGrupo grupo={grupo(d.grupo_id)} />
+                      <Ganadores d={d} filas={(avances[d.mes] ?? []).filter((f) => !d.grupo_id || grupoDe[f.alumno_id] === d.grupo_id)} terminado={d.mes < mesActual} />
                     </div>
                     <Boton variante="texto" onClick={() => borrar(d)}>
                       Borrar

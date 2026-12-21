@@ -68,14 +68,19 @@ export default function Progreso() {
         ]}
       />
 
-      {tab === 'records' && (h ? <Records h={h} nombre={alumno.nombre} /> : <Cargando />)}
+      {/* Récords = lo que ya lograste (marcas e insignias). Retos = lo que estás persiguiendo ahora. */}
+      {tab === 'records' && (
+        <>
+          {h ? <Records h={h} nombre={alumno.nombre} /> : <Cargando />}
+          <Logros alumnoId={alumno.id} nombre={alumno.nombre} />
+        </>
+      )}
 
       {tab === 'logros' && (
         <>
           {h && <DesafiosAlumno h={h} nombre={alumno.nombre} />}
           {h && <Metas alumnoId={alumno.id} h={h} />}
           {h ? <Retos h={h} nombre={alumno.nombre} /> : <Cargando />}
-          <Logros alumnoId={alumno.id} nombre={alumno.nombre} />
           <AsistenciaMes alumnoId={alumno.id} />
         </>
       )}

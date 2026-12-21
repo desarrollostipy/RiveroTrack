@@ -22,6 +22,14 @@
 
   --color-ciclo: #8A3B75;
   --color-ciclo-fondo: #F7EEF5;
+  /* Pista (series, vueltas): verde petróleo. */
+  --color-pista: #0F6E78;
+  /* Texto sobre fondos de color: blanco de día; tinta oscura de noche (los fondos se aclaran). */
+  --color-sobre-ok: #FFFFFF;
+  --color-sobre-mal: #FFFFFF;
+  --color-sobre-azul: #FFFFFF;
+  /* Ámbar legible como TEXTO sobre fondo claro (el ámbar de relleno no se lee). */
+  --color-parcial-tinta: #8A5A00;
 
   --font-titulo: "Archivo", system-ui, sans-serif;
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
@@ -62,6 +70,11 @@ html[data-theme='oscuro'] {
   --color-mal: #FF6B6B;
   --color-ciclo: #F0A6DB;
   --color-ciclo-fondo: #2E1830;
+  --color-pista: #4FC3CE;
+  --color-sobre-ok: #06170D;
+  --color-sobre-mal: #1F0505;
+  --color-sobre-azul: #050B1F;
+  --color-parcial-tinta: #F2B544;
 }
 
 @layer base {

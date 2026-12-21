@@ -74,7 +74,7 @@ export function Muro({ modo, onCargado }: { modo: 'alumno' | 'entrenador'; onCar
               type="button"
               aria-pressed={filtro === v}
               onClick={() => setFiltro(v)}
-              className={`min-h-11 flex-1 rounded-2xl border px-3 text-sm font-semibold ${filtro === v ? 'border-azul bg-azul text-white' : 'border-borde bg-superficie'}`}
+              className={`min-h-11 flex-1 rounded-2xl border px-3 text-sm font-semibold ${filtro === v ? 'border-azul bg-azul text-sobre-azul' : 'border-borde bg-superficie'}`}
             >
               {t}
             </button>
@@ -239,7 +239,7 @@ function FormMensaje({ p, onListo }: { p: PublicacionMuro; onListo: () => void }
       </div>
       <div className="flex flex-wrap gap-2">
         {MENSAJES_RAPIDOS.map((m) => (
-          <button key={m} type="button" onClick={() => setTexto(m)} className="min-h-10 rounded-full border border-borde bg-superficie px-3 text-sm hover:border-azul">
+          <button key={m} type="button" onClick={() => setTexto(m)} className="min-h-11 rounded-full border border-borde bg-superficie px-3 text-sm hover:border-azul">
             {m}
           </button>
         ))}

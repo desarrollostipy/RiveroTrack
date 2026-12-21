@@ -4,7 +4,8 @@ import { supabase } from './supabase'
 import { cargarSemanas } from './consultas'
 import { cargarAlertas, type Alerta } from './alertas'
 import { cargarEvalSemanas, numerosSemana, type Resumen } from './evaluacionSemana'
-import { hoyPY, lunesDe, rangoSemana, sumarDias } from './fechas'
+import { diaSemana, hoyPY, lunesDe, rangoSemana, sumarDias } from './fechas'
+import { cargarCarrerasExtra } from './extras'
 import { formatoDuracion, formatoKm } from './formato'
 import type { Alumno, SemanaCompleta } from './tipos'
 
@@ -37,7 +38,7 @@ const prom = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.l
 /** Ritmo de los rodajes (sin pista ni carreras, que son más rápidos por naturaleza). Null si hay menos de 2. */
 function ritmoRodajes(sem: SemanaCompleta | undefined): number | null {
   const ses = (sem?.sesiones ?? []).filter(
-    (s) => s.registro && s.tipo !== 'descanso' && !/pista|series|compet|carrera|especifico/i.test(s.tipo) && s.registro.duracion_seg && Number(s.registro.distancia_km) > 0,
+    (s) => s.registro && ['rodaje', 'fondo', 'regenerativo'].includes(s.tipo) && s.registro.duracion_seg && Number(s.registro.distancia_km) > 0,
   )
   if (ses.length < 2) return null
   const km = ses.reduce((t, s) => t + Number(s.registro!.distancia_km), 0)
@@ -48,8 +49,10 @@ export async function armarInforme(lunes: string): Promise<Informe> {
   const hoy = hoyPY()
   const lunesHoy = lunesDe(hoy)
   const desde = sumarDias(lunes, -28)
-  const hasta = lunes >= lunesHoy ? lunes : sumarDias(lunesHoy, 7)
-  const [al, semanas, evals, comp, alertas] = await Promise.all([
+  // Siempre hasta la semana que viene, para saber quién ya tiene plan.
+  const proxima = sumarDias(lunesHoy, 7)
+  const hasta = lunes > proxima ? lunes : proxima
+  const [al, semanas, evals, comp, alertas, extras] = await Promise.all([
     supabase.from('alumnos').select('*').eq('activo', true).order('nombre'),
     cargarSemanas({ desde, hasta }),
     cargarEvalSemanas(lunes),
@@ -60,6 +63,7 @@ export async function armarInforme(lunes: string): Promise<Informe> {
       .lte('fecha', sumarDias(lunes, 6))
       .not('resultado_tiempo_seg', 'is', null),
     cargarAlertas(true).then((d) => d.alertas),
+    cargarCarrerasExtra(desde, sumarDias(lunes, 6)),
   ])
   if (al.error) throw al.error
   const alumnos = (al.data ?? []) as AlumnoInf[]
@@ -79,8 +83,12 @@ export async function armarInforme(lunes: string): Promise<Informe> {
   for (const a of alumnos) {
     const n = primerNombre(a.nombre)
     const base = { alumnoId: a.id, nombre: a.nombre, telefono: a.telefono ?? null, enGrupo: a.en_ranking !== false }
-    const r = numerosSemana(semDe(a.id, lunes), corte)
-    const antes: Resumen[] = [1, 2, 3, 4].map((i) => numerosSemana(semDe(a.id, sumarDias(lunes, -7 * i)), sumarDias(lunes, -7 * i + 7)))
+    const extrasDe = (l: string) => extras.filter((e) => e.alumno_id === a.id && e.fecha >= l && e.fecha <= sumarDias(l, 6))
+    const r = numerosSemana(semDe(a.id, lunes), corte, extrasDe(lunes))
+    const antes: Resumen[] = [1, 2, 3, 4].map((i) => {
+      const l = sumarDias(lunes, -7 * i)
+      return numerosSemana(semDe(a.id, l), sumarDias(l, 7), extrasDe(l))
+    })
     km += r.kmHecho
     kmAntes += antes[0].kmHecho
     sesiones += r.sesHechas
@@ -129,7 +137,7 @@ export async function armarInforme(lunes: string): Promise<Informe> {
   if (lunes <= lunesHoy) {
     const s = sinPlan(lunesHoy)
     if (s) tareas.push({ icono: '🗓️', texto: `${s} ${s === 1 ? 'alumno' : 'alumnos'} sin plan publicado esta semana`, a: '/planes' })
-    const dia = (new Date(`${hoy}T12:00:00`).getDay() + 6) % 7
+    const dia = diaSemana(hoy)
     const s2 = sinPlan(sumarDias(lunesHoy, 7))
     if (dia >= 4 && s2) tareas.push({ icono: '⏭️', texto: `${s2} sin plan para la semana que viene`, a: '/planes' })
   }

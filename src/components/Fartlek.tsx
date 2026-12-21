@@ -226,7 +226,7 @@ export function RegistroCiclos({
     const c = compararTramo(leerRitmo(real), obj ?? null)
     return c === 'en_rango' ? 'border-ok bg-ok/10' : c ? 'border-[#F2B544] bg-[#F2B544]/10' : 'border-borde'
   }
-  const input = 'min-h-10 w-full rounded-lg border bg-superficie px-2 text-center font-mono text-base'
+  const input = 'min-h-11 w-full rounded-lg border bg-superficie px-2 text-center font-mono text-base'
 
   if (!valor.length) {
     const n = Number(reps), c = leerDuracion(cMin), r = rMin.trim() ? leerDuracion(rMin) : 0
@@ -322,20 +322,20 @@ export function RegistroCiclos({
         </button>
       )}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => onChange([...valor, { ...valor[valor.length - 1], cr: '', rr: '' }])} className="min-h-10 rounded-xl border border-borde px-3 text-sm font-semibold">
+        <button type="button" onClick={() => onChange([...valor, { ...valor[valor.length - 1], cr: '', rr: '' }])} className="min-h-11 rounded-xl border border-borde px-3 text-sm font-semibold">
           + Repetición
         </button>
         {valor.length > 1 && (
-          <button type="button" onClick={() => onChange(valor.slice(0, -1))} className="min-h-10 rounded-xl border border-borde px-3 text-sm font-semibold">
+          <button type="button" onClick={() => onChange(valor.slice(0, -1))} className="min-h-11 rounded-xl border border-borde px-3 text-sm font-semibold">
             − Quitar la última
           </button>
         )}
         {valor[0] && (valor[0].cr || valor[0].rr) && valor.length > 1 && (
-          <button type="button" onClick={() => onChange(valor.map((x) => ({ ...x, cr: x.cr || valor[0].cr, rr: x.rr || valor[0].rr })))} className="min-h-10 rounded-xl border border-borde px-3 text-sm font-semibold">
+          <button type="button" onClick={() => onChange(valor.map((x) => ({ ...x, cr: x.cr || valor[0].cr, rr: x.rr || valor[0].rr })))} className="min-h-11 rounded-xl border border-borde px-3 text-sm font-semibold">
             Copiar ritmos de la 1ª a las vacías
           </button>
         )}
-        <button type="button" onClick={() => confirm('¿Borrar la lista y armarla de nuevo?') && onChange([])} className="min-h-10 px-2 text-sm font-semibold text-mal">
+        <button type="button" onClick={() => confirm('¿Borrar la lista y armarla de nuevo?') && onChange([])} className="min-h-11 px-2 text-sm font-semibold text-mal">
           Rearmar
         </button>
       </div>

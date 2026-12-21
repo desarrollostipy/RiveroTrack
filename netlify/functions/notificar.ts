@@ -13,6 +13,15 @@ const corto = (t: string, n = 90) => (t.length > n ? t.slice(0, n - 1) + '…' :
 const primerNombre = (n: string) => n.split(' ')[0]
 
 export default async (req: Request) => {
+  try {
+    return await manejar(req)
+  } catch (e) {
+    console.error('notificar', e)
+    return json({ ok: false, error: 'No se pudo enviar el aviso.' }, 500)
+  }
+}
+
+async function manejar(req: Request) {
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405)
   const url = process.env.VITE_SUPABASE_URL
   const secreta = process.env.SUPABASE_SECRET_KEY

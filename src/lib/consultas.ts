@@ -29,6 +29,13 @@ export async function cargarSemanas(opciones: {
 
 let sinFuncionRapida = false
 
+const COLUMNAS_REGISTRO_LIVIANO = [
+  'id', 'alumno_id', 'sesion_planificada_id', 'fecha', 'origen', 'garmin_url', 'distancia_km', 'duracion_seg', 'ritmo_prom_seg',
+  'fc_prom', 'fc_max', 'calzado_id', 'calentamiento_km', 'calentamiento_min', 'afloje_km', 'afloje_min', 'recuperacion_km',
+  'pista_bloques', 'fartlek', 'reps_hechas', 'rep_prom_seg', 'calorias', 'sensacion', 'comentario_alumno', 'created_at',
+].join(', ')
+let sinColumnasLivianas = false
+
 async function consultarSemanas(opciones: { alumnoId?: string; desde: string; hasta: string }): Promise<SemanaCompleta[]> {
   // De un alumno: una sola consulta en la base (más rápida).
   if (opciones.alumnoId && !sinFuncionRapida) {
@@ -45,14 +52,24 @@ async function consultarSemanas(opciones: { alumnoId?: string; desde: string; ha
     else throw error
   }
 
-  let q = supabase
-    .from('planes_semanales')
-    .select('*, sesiones_planificadas(*, sesiones_registradas(*), evaluaciones(*))')
-    .gte('semana_inicio', opciones.desde)
-    .lte('semana_inicio', opciones.hasta)
-    .order('semana_inicio')
-  if (opciones.alumnoId) q = q.eq('alumno_id', opciones.alumnoId)
-  const { data, error } = await q
+  // De todo el grupo: sin los datos crudos del reloj ni los splits (pesan mucho y
+  // las pantallas del grupo no los usan). La sesión de un alumno se abre completa.
+  const pedir = (registro: string) => {
+    let q = supabase
+      .from('planes_semanales')
+      .select(`*, sesiones_planificadas(*, sesiones_registradas(${registro}), evaluaciones(*))`)
+      .gte('semana_inicio', opciones.desde)
+      .lte('semana_inicio', opciones.hasta)
+      .order('semana_inicio')
+    if (opciones.alumnoId) q = q.eq('alumno_id', opciones.alumnoId)
+    return q
+  }
+  let { data, error } = await pedir(opciones.alumnoId || sinColumnasLivianas ? '*' : COLUMNAS_REGISTRO_LIVIANO)
+  // Si a la base le falta alguna columna (un SQL viejo sin correr), se pide todo como antes.
+  if (error && !opciones.alumnoId && !sinColumnasLivianas && (error.code === '42703' || error.code === 'PGRST204' || /column/i.test(error.message ?? ''))) {
+    sinColumnasLivianas = true
+    ;({ data, error } = await pedir('*'))
+  }
   if (error) throw error
 
   return (data ?? []).map(({ sesiones_planificadas, ...plan }: any) => ({

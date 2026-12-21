@@ -51,7 +51,7 @@ export default function Emergencias() {
                   </p>
                   {f.condiciones && <p className="text-sm text-texto-2">⚕️ {f.condiciones}</p>}
                 </div>
-                <a href={telLink(f.contacto_telefono!)} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-mal text-xl text-white" aria-label={`Llamar a ${f.contacto_nombre}`}>
+                <a href={telLink(f.contacto_telefono!)} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-mal text-xl text-sobre-mal" aria-label={`Llamar a ${f.contacto_nombre}`}>
                   📞
                 </a>
               </Tarjeta>

@@ -24,14 +24,15 @@ export default function Asistencia() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    Promise.all([
-      supabase.from('entrenamientos_grupales').select('*').order('fecha', { ascending: false }).limit(60),
-      supabase.from('asistencias').select('entrenamiento_id'),
-    ]).then(([e, a]) => {
+    ;(async () => {
+      const e = await supabase.from('entrenamientos_grupales').select('*').order('fecha', { ascending: false }).limit(60)
+      const ids = ((e.data ?? []) as EntrenamientoGrupal[]).map((x) => x.id)
+      // Solo las asistencias de esos 60 entrenamientos (no las de toda la historia).
+      const a = ids.length ? await supabase.from('asistencias').select('entrenamiento_id').in('entrenamiento_id', ids) : { data: [] }
       const c: Record<string, number> = {}
       for (const x of (a.data ?? []) as { entrenamiento_id: string }[]) c[x.entrenamiento_id] = (c[x.entrenamiento_id] ?? 0) + 1
       setLista(((e.data ?? []) as EntrenamientoGrupal[]).map((x) => ({ ...x, presentes: c[x.id] ?? 0 })))
-    })
+    })()
   }, [])
 
   async function crear() {

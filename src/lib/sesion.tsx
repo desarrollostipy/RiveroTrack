@@ -20,6 +20,8 @@ type ContextoSesion = {
   cargando: boolean
   session: Session | null
   perfil: Perfil | null
+  /** No se pudo leer el perfil (sin conexión): no es lo mismo que no tener perfil. */
+  sinConexion: boolean
   ingresar: (ci: string, pin: string) => Promise<string | null>
   salir: () => Promise<void>
   recargarPerfil: () => Promise<void>
@@ -30,7 +32,7 @@ const Contexto = createContext<ContextoSesion | null>(null)
 export function SesionProvider({ children }: { children: ReactNode }) {
   // undefined = todavía no sabemos si hay sesión
   const [session, setSession] = useState<Session | null | undefined>(undefined)
-  const [perfilDe, setPerfilDe] = useState<{ userId: string; perfil: Perfil | null } | null>(null)
+  const [perfilDe, setPerfilDe] = useState<{ userId: string; perfil: Perfil | null; error?: boolean } | null>(null)
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_evento, s) => setSession(s))
@@ -40,12 +42,12 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   const userId = session?.user.id
 
   const cargarPerfil = useCallback(async (id: string) => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', id)
       .maybeSingle()
-    setPerfilDe({ userId: id, perfil: data as Perfil | null })
+    setPerfilDe({ userId: id, perfil: data as Perfil | null, error: !!error })
   }, [])
 
   useEffect(() => {
@@ -76,6 +78,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
         cargando,
         session: session ?? null,
         perfil: perfilDe && perfilDe.userId === userId ? perfilDe.perfil : null,
+        sinConexion: !!perfilDe?.error && perfilDe.userId === userId,
         ingresar,
         salir,
         recargarPerfil,

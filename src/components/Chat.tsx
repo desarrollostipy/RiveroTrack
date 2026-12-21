@@ -132,7 +132,7 @@ export function Chat({
                 {!mio && <Avatar url={otro.avatar_url} nombre={otro.nombre} tam={28} />}
                 <div
                   className={`max-w-[78%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 ${
-                    soloEmoji ? 'bg-transparent text-4xl' : mio ? 'rounded-br-md bg-azul text-white' : 'rounded-bl-md border border-borde bg-superficie'
+                    soloEmoji ? 'bg-transparent text-4xl' : mio ? 'rounded-br-md bg-azul text-sobre-azul' : 'rounded-bl-md border border-borde bg-superficie'
                   }`}
                 >
                   {m.texto}
@@ -186,7 +186,7 @@ export function Chat({
             type="submit"
             disabled={!texto.trim() || enviando}
             aria-label="Enviar"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-azul text-lg text-white disabled:opacity-40"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-azul text-lg text-sobre-azul disabled:opacity-40"
           >
             ➤
           </button>

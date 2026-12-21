@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { supabase } from '../../lib/supabase'
 import { useMiAlumno } from '../../lib/alumno'
@@ -18,7 +18,7 @@ import { compararVuelta, esIntervalos, kmReps, textoDistanciaRep, textoReps } fr
 import { kmRecuperacion, leerBloques, resumenBloque, resumenPista, type BloquePista } from '../../lib/pista'
 import { EditorPista } from '../../components/PistaVueltas'
 import { ObjetivosSesion, useTipos } from '../../components/Semana'
-import { AreaTexto, Boton, Campo, Cargando, EtiquetaTipo, MensajeError, Opciones, Pestanas, Tarjeta } from '../../components/ui'
+import { AreaTexto, Boton, Campo, Cargando, EtiquetaTipo, MensajeError, Opciones, Pestanas, SinConexion, Tarjeta } from '../../components/ui'
 
 type DatosGarmin = {
   link: string
@@ -52,6 +52,8 @@ export default function RegistrarSesion() {
   const { alumno } = useMiAlumno()
   const { tipo } = useTipos()
   const [sesion, setSesion] = useState<SesionPlan | null | undefined>(undefined)
+  const [sinConexion, setSinConexion] = useState(false)
+  const [intento, setIntento] = useState(0)
   const [existente, setExistente] = useState<SesionReg | null>(null)
   const [modo, setModo] = useState<'garmin' | 'manual'>('garmin')
 
@@ -124,6 +126,12 @@ export default function RegistrarSesion() {
         supabase.from('sesiones_planificadas').select('*').eq('id', sesionId!).maybeSingle(),
         supabase.from('sesiones_registradas').select('*').eq('sesion_planificada_id', sesionId!).maybeSingle(),
       ])
+      // Sin conexión no se dice "no existe": se ofrece reintentar.
+      if (s.error || r.error) {
+        setSinConexion(true)
+        return
+      }
+      setSinConexion(false)
       const plan = s.data as SesionPlan | null
       setSesion(plan)
       const reg = r.data as SesionReg | null
@@ -167,8 +175,50 @@ export default function RegistrarSesion() {
         const m = await supabase.from('molestias_ciclo').select('nivel').eq('sesion_registrada_id', reg.id).maybeSingle()
         setMolestia((m.data?.nivel as Molestia) ?? null)
       }
+      // Borrador: si quedó algo a medio cargar (más nuevo que lo guardado), se recupera.
+      const b = leerBorrador(sesionId!)
+      const guardadoEl = reg ? Date.parse((reg as { updated_at?: string; created_at?: string }).updated_at ?? (reg as { created_at?: string }).created_at ?? '') || 0 : 0
+      if (b && b.t > guardadoEl) {
+        const v = b.v
+        setModo(v.modo); setDistancia(v.distancia); setTiempo(v.tiempo); setFcProm(v.fcProm); setFcMax(v.fcMax)
+        setRepsHechas(v.repsHechas); setVuelta(v.vuelta); setCalKm(v.calKm); setCalMin(v.calMin); setAflKm(v.aflKm); setAflMin(v.aflMin)
+        setVueltaPorVuelta(v.vueltaPorVuelta); setBloquesPista(leerBloques(v.bloquesPista)); setSinReloj(v.sinReloj)
+        setFkActivo(v.fkActivo); setCiclos(Array.isArray(v.ciclos) ? v.ciclos : [])
+        setCalLink(v.calLink); setCalFcp(v.calFcp); setCalFcm(v.calFcm); setAflLink(v.aflLink); setAflFcp(v.aflFcp); setAflFcm(v.aflFcm)
+        setCalorias(v.calorias); setSensacion(v.sensacion); setMolestia(v.molestia); setComentario(v.comentario); setCalzado(v.calzado ?? undefined)
+        setRecuperado(true)
+      }
+      base.current = null
+      setBorradorListo(true)
     })()
-  }, [sesionId])
+  }, [sesionId, intento])
+
+  // Se guarda un borrador en el celular mientras se carga (por si se cierra la app o se corta la señal).
+  const [borradorListo, setBorradorListo] = useState(false)
+  const base = useRef<string | null>(null)
+  const [recuperado, setRecuperado] = useState(false)
+  const borrador: Borrador = {
+    modo, distancia, tiempo, fcProm, fcMax, repsHechas, vuelta, calKm, calMin, aflKm, aflMin, vueltaPorVuelta, bloquesPista, sinReloj,
+    fkActivo, ciclos, calLink, calFcp, calFcm, aflLink, aflFcp, aflFcm, calorias, sensacion, molestia, comentario, calzado: calzado ?? null,
+  }
+  const textoBorrador = JSON.stringify(borrador)
+  useEffect(() => {
+    if (!borradorListo || listo) return
+    // Lo que se acaba de abrir es la base: solo se guarda borrador si se cambió algo.
+    if (base.current === null) {
+      base.current = textoBorrador
+      return
+    }
+    if (textoBorrador === base.current) return
+    const t = window.setTimeout(() => guardarBorrador(sesionId!, textoBorrador), 600)
+    return () => window.clearTimeout(t)
+  }, [textoBorrador, borradorListo, sesionId, listo])
+
+  function descartarBorrador() {
+    borrarBorrador(sesionId!)
+    // Se vuelve a abrir la pantalla limpia, con lo que hay guardado.
+    window.location.reload()
+  }
 
   const enUso = (zapatillas ?? []).filter((z) => !z.retirada)
   const calzadoElegido = calzado === undefined ? (enUso.find((z) => z.principal)?.id ?? null) : calzado
@@ -342,6 +392,7 @@ export default function RegistrarSesion() {
         }
       }
       if (!existente) notificar({ tipo: 'sesion', sesion_planificada_id: sesionId! })
+      borrarBorrador(sesionId!)
       setListo(true)
     } catch (e) {
       setError(mensajeError(e))
@@ -350,6 +401,7 @@ export default function RegistrarSesion() {
     }
   }
 
+  if (sesion === undefined && sinConexion) return <SinConexion onReintentar={() => setIntento((n) => n + 1)} />
   if (sesion === undefined) return <Cargando pantalla />
   if (sesion === null)
     return (
@@ -395,7 +447,7 @@ export default function RegistrarSesion() {
             })
           }
         />
-        <Link to="/hoy" className="flex min-h-12 w-full items-center justify-center rounded-xl bg-azul font-semibold text-white">
+        <Link to="/hoy" className="flex min-h-12 w-full items-center justify-center rounded-xl bg-azul font-semibold text-sobre-azul">
           Volver a Hoy
         </Link>
         <Link to="/semana" className="flex min-h-11 w-full items-center justify-center rounded-xl font-semibold text-azul">
@@ -408,6 +460,14 @@ export default function RegistrarSesion() {
 
   return (
     <Pantalla titulo={existente ? 'Editar sesión' : 'Registrar sesión'} volver="/hoy">
+      {recuperado && (
+        <p role="status" className="flex items-center justify-between gap-2 rounded-2xl border border-azul/40 bg-azul/10 px-3 py-2 text-sm">
+          <span>💾 Recuperamos lo que estabas cargando. Revisalo y tocá Guardar.</span>
+          <button type="button" onClick={descartarBorrador} className="min-h-11 shrink-0 font-semibold text-azul">
+            Descartar
+          </button>
+        </p>
+      )}
       <Tarjeta>
         <p className="text-sm text-texto-2">
           {DIAS[diaSemana(sesion.fecha)]} {formatoFecha(sesion.fecha)}
@@ -446,7 +506,7 @@ export default function RegistrarSesion() {
           <p className="flex-1">
             <b>Sin reloj:</b> cargá el tiempo de cada repetición y cómo recuperaste. Los km salen solos con las medidas de la pista (400 m por vuelta).
           </p>
-          <Boton variante="texto" className="!min-h-9 !px-2" onClick={() => setSinReloj(false)}>
+          <Boton variante="texto" className="!min-h-11 !px-2" onClick={() => setSinReloj(false)}>
             Tengo reloj
           </Boton>
         </div>
@@ -508,7 +568,7 @@ export default function RegistrarSesion() {
         <div className="flex flex-col gap-3 rounded-2xl border-2 border-[#8B5CF6]/40 bg-[#8B5CF6]/5 p-3">
           <div className="flex items-center justify-between gap-2">
             <p className="font-semibold">🔀 Fartlek · repetición por repetición</p>
-            <Boton variante="texto" className="!min-h-9" onClick={() => setFkActivo(false)}>
+            <Boton variante="texto" className="!min-h-11" onClick={() => setFkActivo(false)}>
               No usar
             </Boton>
           </div>
@@ -540,7 +600,7 @@ export default function RegistrarSesion() {
           <div className="flex items-center justify-between gap-2">
             <p className="font-semibold">🏟️ Vuelta por vuelta</p>
             {vueltaPorVuelta && (
-              <Boton variante="texto" className="!min-h-9" onClick={() => setVueltaPorVuelta(false)}>
+              <Boton variante="texto" className="!min-h-11" onClick={() => setVueltaPorVuelta(false)}>
                 No usar
               </Boton>
             )}
@@ -799,19 +859,19 @@ function ParteExtra(p: {
       {p.pista && (
         <div className="flex items-center gap-2">
           <span className="flex-1 text-sm font-medium">Vueltas a la pista</span>
-          <Boton variante="borde" className="!min-h-10 !px-3" aria-label="Una vuelta menos" onClick={() => ponerVueltas(Math.max(0, Math.round(vueltas ?? 0) - 1))}>
+          <Boton variante="borde" className="!min-h-11 !px-3" aria-label="Una vuelta menos" onClick={() => ponerVueltas(Math.max(0, Math.round(vueltas ?? 0) - 1))}>
             −
           </Boton>
           <input
             id={`reg-${p.id}-vueltas`}
             inputMode="numeric"
             aria-label={`Vueltas a la pista (${p.titulo})`}
-            className="min-h-10 w-14 rounded-lg border border-borde bg-superficie text-center font-mono text-lg"
+            className="min-h-11 w-14 rounded-lg border border-borde bg-superficie text-center font-mono text-lg"
             placeholder="0"
             value={textoVueltas}
             onChange={(e) => ponerVueltas(Number(e.target.value.replace(/\D/g, '').slice(0, 3)) || 0)}
           />
-          <Boton variante="borde" className="!min-h-10 !px-3" aria-label="Una vuelta más" onClick={() => ponerVueltas(Math.round(vueltas ?? 0) + 1)}>
+          <Boton variante="borde" className="!min-h-11 !px-3" aria-label="Una vuelta más" onClick={() => ponerVueltas(Math.round(vueltas ?? 0) + 1)}>
             +
           </Boton>
         </div>
@@ -830,4 +890,61 @@ function ParteExtra(p: {
       {conGarmin && !aviso && !p.sinReloj && <p className="text-xs text-texto-2">Tocá Leer para completar los km y los minutos desde Garmin.</p>}
     </fieldset>
   )
+}
+// ---------- Borrador en el celular ----------
+type Borrador = {
+  modo: 'garmin' | 'manual'
+  distancia: string
+  tiempo: string
+  fcProm: string
+  fcMax: string
+  repsHechas: string
+  vuelta: string
+  calKm: string
+  calMin: string
+  aflKm: string
+  aflMin: string
+  vueltaPorVuelta: boolean
+  bloquesPista: BloquePista[]
+  sinReloj: boolean
+  fkActivo: boolean
+  ciclos: CicloTexto[]
+  calLink: string
+  calFcp: string
+  calFcm: string
+  aflLink: string
+  aflFcp: string
+  aflFcm: string
+  calorias: string
+  sensacion: number | null
+  molestia: Molestia | null
+  comentario: string
+  calzado: string | null
+}
+const claveBorrador = (id: string) => `rivero-borrador-${id}`
+// Se descartan los de más de 7 días: ya no sirven.
+const VIDA_BORRADOR = 7 * 24 * 3600 * 1000
+
+function leerBorrador(id: string): { t: number; v: Borrador } | null {
+  try {
+    const x = JSON.parse(localStorage.getItem(claveBorrador(id)) ?? 'null') as { t?: unknown; v?: unknown } | null
+    if (!x || typeof x.t !== 'number' || !x.v || typeof x.v !== 'object' || Date.now() - x.t > VIDA_BORRADOR) return null
+    return { t: x.t, v: x.v as Borrador }
+  } catch {
+    return null
+  }
+}
+function guardarBorrador(id: string, texto: string) {
+  try {
+    localStorage.setItem(claveBorrador(id), `{"t":${Date.now()},"v":${texto}}`)
+  } catch {
+    /* sin espacio: no pasa nada */
+  }
+}
+function borrarBorrador(id: string) {
+  try {
+    localStorage.removeItem(claveBorrador(id))
+  } catch {
+    /* sin almacenamiento */
+  }
 }

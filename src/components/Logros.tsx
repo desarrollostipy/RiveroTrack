@@ -118,7 +118,7 @@ export function Logros({ alumnoId, nombre }: { alumnoId: string; nombre?: string
           <p className="font-titulo text-2xl font-extrabold">{n}</p>
           <p className="text-xs text-white/85">sesiones</p>
         </div>
-        <div className="rounded-xl bg-linear-to-br from-[#0F6E78] to-[#0B1B3A] p-2 text-white">
+        <div className="rounded-xl bg-linear-to-br from-pista to-[#0B1B3A] p-2 text-white">
           <p className="font-titulo text-2xl font-extrabold">{formatoKm(km)}</p>
           <p className="text-xs text-white/85">km totales</p>
         </div>

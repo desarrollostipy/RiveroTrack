@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useRef,
   useState,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
@@ -246,9 +247,9 @@ export function EtiquetaTipo({ nombre, color }: { nombre: string; color: string 
 }
 
 const SEMAFORO = {
-  cumplio: { texto: 'Cumplió', clase: 'bg-ok text-white' },
+  cumplio: { texto: 'Cumplió', clase: 'bg-ok text-sobre-ok' },
   parcial: { texto: 'Parcial', clase: 'bg-parcial text-[#0B1B3A]' },
-  no_cumplio: { texto: 'No cumplió', clase: 'bg-mal text-white' },
+  no_cumplio: { texto: 'No cumplió', clase: 'bg-mal text-sobre-mal' },
 } as const
 
 export function Semaforo({ resultado }: { resultado: keyof typeof SEMAFORO }) {
@@ -288,25 +289,48 @@ export function Pestanas<T extends string>({ opciones, valor, onChange }: { opci
 
 /** Panel inferior (formulario sobre la pantalla). */
 export function Hoja({ titulo, abierta, onCerrar, children }: { titulo: string; abierta: boolean; onCerrar: () => void; children: ReactNode }) {
+  const panel = useRef<HTMLDivElement>(null)
+  const cerrar = useRef(onCerrar)
+  cerrar.current = onCerrar
   useEffect(() => {
     if (!abierta) return
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar()
-    window.addEventListener('keydown', esc)
+    // Foco: entra al panel al abrir, queda adentro con Tab y vuelve al botón que lo abrió al cerrar.
+    const antes = document.activeElement as HTMLElement | null
+    const p = panel.current
+    if (p && !p.contains(document.activeElement)) (p.querySelector<HTMLElement>('[autofocus]') ?? p).focus()
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return cerrar.current()
+      if (e.key !== 'Tab' || !p) return
+      const focos = [...p.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+      if (!focos.length) return
+      const [primero, ultimo] = [focos[0], focos[focos.length - 1]]
+      if (e.shiftKey && (document.activeElement === primero || document.activeElement === p)) {
+        e.preventDefault()
+        ultimo.focus()
+      } else if (!e.shiftKey && document.activeElement === ultimo) {
+        e.preventDefault()
+        primero.focus()
+      }
+    }
+    window.addEventListener('keydown', tecla)
     document.body.style.overflow = 'hidden'
     return () => {
-      window.removeEventListener('keydown', esc)
+      window.removeEventListener('keydown', tecla)
       document.body.style.overflow = ''
+      antes?.focus?.()
     }
-  }, [abierta, onCerrar])
+  }, [abierta])
   if (!abierta) return null
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/55 backdrop-blur-sm" onClick={onCerrar}>
       <div
+        ref={panel}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={titulo}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90dvh] w-full max-w-xl animate-entrar overflow-y-auto rounded-t-[2rem] border-t border-borde bg-fondo px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-2"
+        className="max-h-[90dvh] w-full max-w-xl animate-entrar overflow-y-auto rounded-t-[2rem] border-t border-borde bg-fondo px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-2 outline-none"
       >
         <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-texto-2/40" aria-hidden="true" />
         <div className="mb-3 flex items-center justify-between">
@@ -353,8 +377,9 @@ export function Logo({ className = '' }: { className?: string }) {
   // Dos versiones: la común para modo día y una clara para modo noche (ver index.css).
   return (
     <>
-      <img src="/logo-rivero.png" alt="Rivero Track & Field" className={`logo-claro object-contain ${className}`} onError={() => setFalla(true)} />
-      <img src="/logo-rivero-oscuro.png" alt="Rivero Track & Field" className={`logo-oscuro object-contain ${className}`} />
+      {/* loading="lazy": la versión oculta (display: none) no se descarga. */}
+      <img src="/logo-rivero.png" alt="Rivero Track & Field" loading="lazy" decoding="async" width={640} height={320} className={`logo-claro object-contain ${className}`} onError={() => setFalla(true)} />
+      <img src="/logo-rivero-oscuro.png" alt="Rivero Track & Field" loading="lazy" decoding="async" width={640} height={320} className={`logo-oscuro object-contain ${className}`} />
     </>
   )
 }
@@ -372,7 +397,7 @@ export function Avatar({ url, nombre, tam = 44, className = '' }: { url?: string
   ) : (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-azul font-titulo font-extrabold text-white ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-azul font-titulo font-extrabold text-sobre-azul ${className}`}
       style={{ width: tam, height: tam, fontSize: tam * 0.38 }}
     >
       {iniciales}
@@ -425,4 +450,49 @@ export function Cargando({ pantalla = false }: { pantalla?: boolean }) {
 
 export function Vacio({ children }: { children: ReactNode }) {
   return <p className="rounded-2xl border border-dashed border-borde px-4 py-6 text-center text-texto-2">{children}</p>
+}
+
+/** Pantalla para cuando no se pudo conectar: nunca se confunde con "no tenés datos". */
+export function SinConexion({ onReintentar }: { onReintentar: () => unknown }) {
+  const [probando, setProbando] = useState(false)
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-4 text-center">
+      <p className="text-5xl" aria-hidden="true">
+        📶
+      </p>
+      <h1 className="font-titulo text-2xl font-extrabold">Sin conexión</h1>
+      <p className="text-texto-2">No pudimos conectarnos. Revisá tus datos o el wifi y probá de nuevo.</p>
+      <Boton
+        className="w-full"
+        disabled={probando}
+        onClick={async () => {
+          setProbando(true)
+          await onReintentar()
+          setProbando(false)
+        }}
+      >
+        {probando ? 'Probando…' : 'Reintentar'}
+      </Boton>
+    </main>
+  )
+}
+/** Franja arriba cuando el celular se queda sin internet: así nadie carga algo creyendo que se guardó. */
+export function AvisoSinRed() {
+  const [enLinea, setEnLinea] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
+  useEffect(() => {
+    const si = () => setEnLinea(true)
+    const no = () => setEnLinea(false)
+    window.addEventListener('online', si)
+    window.addEventListener('offline', no)
+    return () => {
+      window.removeEventListener('online', si)
+      window.removeEventListener('offline', no)
+    }
+  }, [])
+  if (enLinea) return null
+  return (
+    <p role="status" className="fixed inset-x-0 top-0 z-50 bg-mal px-4 pb-1.5 pt-[max(env(safe-area-inset-top),0.375rem)] text-center text-sm font-semibold text-sobre-mal">
+      📶 Sin internet: lo que cargues ahora no se va a guardar.
+    </p>
+  )
 }

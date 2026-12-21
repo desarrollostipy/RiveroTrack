@@ -11,17 +11,31 @@ import type { Cuota, Resultado, SemanaCompleta, SesionCompleta, SesionPlan } fro
 // Si la sesión solo tiene tiempo, se estiman los km con el ritmo medio del rango.
 export function kmPlanificados(s: Pick<SesionPlan, 'distancia_km' | 'duracion_min' | 'ritmo_min_seg' | 'ritmo_max_seg' | 'tipo'>) {
   if (s.tipo === 'descanso') return { km: 0, estimado: false }
-  if (s.distancia_km) return { km: s.distancia_km, estimado: false }
+  if (Number(s.distancia_km) > 0) return { km: Number(s.distancia_km), estimado: false }
   const a = s.ritmo_min_seg ?? s.ritmo_max_seg
   const b = s.ritmo_max_seg ?? s.ritmo_min_seg
   if (s.duracion_min && a && b) return { km: Math.round(((s.duracion_min * 60) / ((a + b) / 2)) * 10) / 10, estimado: true }
   return { km: 0, estimado: false }
 }
 
-export function resumenSemana(sesiones: SesionCompleta[]) {
+/**
+ * LA regla de km de la semana (igual que la vista v_resumen_semanal):
+ * planificado = sesiones que no son descanso (las de tiempo se estiman con el ritmo);
+ * hecho = todo lo registrado (también un día de descanso, con calentamiento, afloje y
+ * recuperaciones) + las carreras cargadas como actividad extra.
+ */
+export function kmSemana(sesiones: SesionCompleta[], extras: { deporte: string; distancia_km: number | null; fecha?: string }[] = [], hasta?: string) {
   const activas = sesiones.filter((s) => s.tipo !== 'descanso')
   const kmPlan = activas.reduce((t, s) => t + kmPlanificados(s).km, 0)
-  const kmReal = sesiones.reduce((t, s) => t + kmCorridos(s.registro), 0)
+  const kmPlanHasta = hasta ? activas.filter((s) => s.fecha <= hasta).reduce((t, s) => t + kmPlanificados(s).km, 0) : kmPlan
+  const kmHecho =
+    sesiones.reduce((t, s) => t + kmCorridos(s.registro), 0) + extras.filter((e) => e.deporte === 'carrera').reduce((t, e) => t + Number(e.distancia_km ?? 0), 0)
+  return { kmPlan, kmPlanHasta, kmHecho }
+}
+
+export function resumenSemana(sesiones: SesionCompleta[], extras: { deporte: string; distancia_km: number | null }[] = []) {
+  const activas = sesiones.filter((s) => s.tipo !== 'descanso')
+  const { kmPlan, kmHecho: kmReal } = kmSemana(sesiones, extras)
   const hechas = activas.filter((s) => s.registro).length
   return { kmPlan, kmReal, plan: activas.length, hechas, estimado: activas.some((s) => kmPlanificados(s).estimado) }
 }
@@ -151,22 +165,6 @@ export function cuotasQueCubre(pendientes: Cuota[], monto: number): Cuota[] {
 // ---------- Ciclo menstrual (estimación orientativa) ----------
 
 export type Fase = 'menstrual' | 'folicular' | 'ovulatoria' | 'lútea'
-
-export function estimarCiclo(inicios: string[], fecha: string) {
-  const previos = [...inicios].filter((i) => i <= fecha).sort().reverse()
-  if (!previos.length) return null
-  const difs: number[] = []
-  for (let i = 0; i < Math.min(previos.length - 1, 6); i++) {
-    const d = diasEntre(previos[i + 1], previos[i])
-    if (d >= 18 && d <= 45) difs.push(d)
-  }
-  const duracion = difs.length ? Math.round(difs.reduce((a, b) => a + b, 0) / difs.length) : 28
-  const dia = diasEntre(previos[0], fecha) + 1
-  const ovulacion = duracion - 14
-  const fase: Fase = dia <= 5 ? 'menstrual' : dia < ovulacion - 1 ? 'folicular' : dia <= ovulacion + 1 ? 'ovulatoria' : 'lútea'
-  const proximo = sumarDias(previos[0], duracion)
-  return { dia, fase, duracion, proximo, atrasado: proximo < fecha }
-}
 
 // ---------- WhatsApp ----------
 

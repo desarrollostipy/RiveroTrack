@@ -83,8 +83,10 @@ export function Zapatillas({ alumnoId, editable = true }: { alumnoId: string; ed
   }
 
   async function principal(c: Calzado) {
-    avisarSiFalla(await supabase.from('calzado').update({ principal: false }).eq('alumno_id', alumnoId))
-    avisarSiFalla(await supabase.from('calzado').update({ principal: true }).eq('id', c.id))
+    // Si falla el primer paso no se sigue: nunca quedan dos (ni ninguna) por defecto a medias.
+    const r1 = await supabase.from('calzado').update({ principal: false }).eq('alumno_id', alumnoId).neq('id', c.id)
+    avisarSiFalla(r1)
+    if (!r1.error) avisarSiFalla(await supabase.from('calzado').update({ principal: true }).eq('id', c.id))
     cargar()
   }
 
@@ -111,7 +113,7 @@ export function Zapatillas({ alumnoId, editable = true }: { alumnoId: string; ed
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold">
-                      {c.nombre} {c.principal && <span className="ml-1 rounded-full bg-azul px-2 py-0.5 text-xs text-white">Principal</span>}
+                      {c.nombre} {c.principal && <span className="ml-1 rounded-full bg-azul px-2 py-0.5 text-xs text-sobre-azul">Principal</span>}
                     </p>
                     <p className="text-sm text-texto-2">
                       <b className="font-mono text-tinta">{formatoKm(c.km_total)}</b> de {c.limite_km} km

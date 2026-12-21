@@ -1,8 +1,7 @@
 // Resumen y evaluación de la semana de cada alumno: km, sesiones, cómo salieron
 // las evaluaciones de cada día, ritmo, pulso y sensación, más la nota de la semana.
 import { supabase } from './supabase'
-import { kmPlanificados } from './calculos'
-import { kmCorridos } from './extras'
+import { kmSemana } from './calculos'
 import { notificar } from './push'
 import type { Resultado, SemanaCompleta } from './tipos'
 
@@ -27,12 +26,11 @@ export const SENSACION = ['', '😣', '😕', '🙂', '😄', '🤩']
 export type Resumen = ReturnType<typeof numerosSemana>
 
 /** Números de la semana de un alumno (hasta `hoy` cuenta lo que ya debería haber hecho). */
-export function numerosSemana(sem: SemanaCompleta | undefined, hoy: string) {
+export function numerosSemana(sem: SemanaCompleta | undefined, hoy: string, extras: { deporte: string; distancia_km: number | null }[] = []) {
   const activas = (sem?.sesiones ?? []).filter((s) => s.tipo !== 'descanso')
   const pasadas = activas.filter((s) => s.fecha <= hoy)
   const hechas = activas.filter((s) => s.registro)
-  const kmPlan = activas.reduce((t, s) => t + Number(kmPlanificados(s).km), 0)
-  const kmHecho = hechas.reduce((t, s) => t + kmCorridos(s.registro!), 0)
+  const { kmPlan, kmHecho } = kmSemana(sem?.sesiones ?? [], extras)
   const evals = { cumplio: 0, parcial: 0, no_cumplio: 0 }
   activas.forEach((s) => s.evaluacion && evals[s.evaluacion.resultado]++)
   const sinEvaluar = hechas.filter((s) => !s.evaluacion).length

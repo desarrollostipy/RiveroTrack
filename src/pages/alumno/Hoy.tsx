@@ -1,5 +1,4 @@
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react'
-import { kmCorridos } from '../../lib/extras'
 import { AvisoDescarga } from '../../components/salud/Descargas'
 import { formatoKm } from '../../lib/formato'
 import type { SesionCompleta, TipoSesion } from '../../lib/tipos'
@@ -9,8 +8,9 @@ import { supabase } from '../../lib/supabase'
 import { useSesion } from '../../lib/sesion'
 import { useMiAlumno } from '../../lib/alumno'
 import { cargarSemanas, semanasEnMemoria } from '../../lib/consultas'
-import { estadoDeuda } from '../../lib/calculos'
-import { diasEntre, fechaLarga, hoyPY, lunesDe, nombreMes } from '../../lib/fechas'
+import { estadoDeuda, kmSemana } from '../../lib/calculos'
+import { kmDeCompetencias, useCompetenciasHechas } from '../../lib/competenciasSemana'
+import { diasEntre, fechaLarga, hoyPY, lunesDe, nombreMes, sumarDias } from '../../lib/fechas'
 import { formatoFecha, formatoGs } from '../../lib/formato'
 import type { Competencia, Cuota, Evaluacion, Pago, SemanaCompleta } from '../../lib/tipos'
 import { Pantalla } from '../../components/Pantalla'
@@ -76,8 +76,12 @@ export default function Hoy() {
 
   // Km de la semana: lo corrido (con calentamiento y afloje) contra lo planificado.
   const activas = (semana?.sesiones ?? []).filter((s) => s.tipo !== 'descanso')
-  const kmPlan = activas.reduce((t, s) => t + Number(s.distancia_km ?? 0), 0)
-  const kmHecho = activas.reduce((t, s) => t + (s.registro ? kmCorridos(s.registro) : 0), 0)
+  const { extras: extrasSemana } = useExtras(alumno.id, lunes, sumarDias(lunes, 6))
+  const compSemana = useCompetenciasHechas(alumno.id, lunes, sumarDias(lunes, 6))
+  const { kmPlan, kmHecho: kmSesiones } = kmSemana(semana?.sesiones ?? [], extrasSemana)
+  // Igual que Mi semana: las carreras con resultado también suman.
+  const kmHecho =
+    kmSesiones + kmDeCompetencias(compSemana, (semana?.sesiones ?? []).filter((s) => s.registro).map((s) => ({ fecha: s.fecha, distancia_km: s.registro!.distancia_km })))
 
   const bloques: Record<BloqueInicio['id'], ReactNode> = {
     hoy:
@@ -219,7 +223,7 @@ function AvisoCuota({ cuotas, cuotaMensual, dia }: { cuotas: (Cuota & { pagos: P
   const primera = deuda.vencidas[0]
   const pagadas = cuotas.filter((c) => c.estado === 'pagada').slice(0, 3)
   return (
-    <div className="rounded-2xl bg-mal text-white">
+    <div className="rounded-2xl bg-mal text-sobre-mal">
       <button type="button" aria-expanded={abierto} onClick={() => setAbierto(!abierto)} className="min-h-11 w-full px-4 py-3 text-left">
         <p className="font-semibold">
           {deuda.vencidas.length === 1
@@ -244,7 +248,7 @@ function AvisoCuota({ cuotas, cuotaMensual, dia }: { cuotas: (Cuota & { pagos: P
               ))}
             </ul>
           )}
-          <Link to="/pagos" className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-azul font-semibold text-white">
+          <Link to="/pagos" className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-azul font-semibold text-sobre-azul">
             📤 Informar pago por transferencia
           </Link>
           <p className="mt-2 text-texto-2">Si pagaste en efectivo, tu entrenador lo registra y se actualiza acá.</p>
@@ -424,7 +428,7 @@ function TarjetaHoy({
                     <span className="[&_span]:!text-white">
                       <TextoRegistro s={s} />
                     </span>
-                    <Link to={`/registrar/${s.id}`} className="flex min-h-10 items-center rounded-xl px-3 font-semibold text-white underline">
+                    <Link to={`/registrar/${s.id}`} className="flex min-h-11 items-center rounded-xl px-3 font-semibold text-white underline">
                       Editar
                     </Link>
                   </div>
@@ -494,7 +498,7 @@ function ExtrasDeHoy({ alumnoId, descanso }: { alumnoId: string; descanso: boole
           <span aria-hidden="true">›</span>
         </button>
       )}
-      <button type="button" onClick={() => setAbierta('otra')} className="self-start text-sm font-semibold text-[#0F6E78]">
+      <button type="button" onClick={() => setAbierta('otra')} className="self-start text-sm font-semibold text-pista">
         + Actividad extra (carrera, natación, bici, gimnasio…)
       </button>
       <FormExtra

@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 import { useSesion } from './sesion'
 import type { Alumno } from './tipos'
 import { formatoFecha } from './formato'
-import { Boton, Cargando, Logo } from '../components/ui'
+import { Boton, Cargando, Logo, SinConexion } from '../components/ui'
 
 // La ficha del alumno que inició sesión.
 const Contexto = createContext<{ alumno: Alumno; recargar: () => Promise<void> } | null>(null)
@@ -11,16 +11,20 @@ const Contexto = createContext<{ alumno: Alumno; recargar: () => Promise<void> }
 export function MiAlumnoProvider({ children }: { children: ReactNode }) {
   const { perfil } = useSesion()
   const [alumno, setAlumno] = useState<Alumno | null | undefined>(undefined)
+  const [sinConexion, setSinConexion] = useState(false)
 
   const recargar = useCallback(async () => {
-    const { data } = await supabase.from('alumnos').select('*').eq('profile_id', perfil!.id).maybeSingle()
-    setAlumno(data as Alumno | null)
+    const { data, error } = await supabase.from('alumnos').select('*').eq('profile_id', perfil!.id).maybeSingle()
+    setSinConexion(!!error)
+    // Si falló la conexión no se asume "no vinculado": se ofrece reintentar.
+    if (!error) setAlumno(data as Alumno | null)
   }, [perfil])
 
   useEffect(() => {
     recargar()
   }, [recargar])
 
+  if (alumno === undefined && sinConexion) return <SinConexion onReintentar={recargar} />
   if (alumno === undefined) return <Cargando pantalla />
   if (alumno === null) return <SolicitudPendiente onRevisar={recargar} />
   return <Contexto.Provider value={{ alumno, recargar }}>{children}</Contexto.Provider>

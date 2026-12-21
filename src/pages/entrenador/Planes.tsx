@@ -24,13 +24,20 @@ export default function Planes() {
 
   useEffect(() => {
     setAlumnos(null)
+    let vigente = true
     Promise.all([
       supabase.from('alumnos').select('id, nombre, nivel, sexo, comparte_ciclo').eq('activo', true).order('nombre'),
       supabase.from('planes_semanales').select('*, sesiones_planificadas(*)').eq('semana_inicio', lunes),
-    ]).then(([a, p]) => {
-      setAlumnos((a.data ?? []) as Alumno[])
-      setPlanes((p.data ?? []) as PlanResumen[])
-    })
+    ])
+      .then(([a, p]) => {
+        if (!vigente) return
+        setAlumnos((a.data ?? []) as Alumno[])
+        setPlanes((p.data ?? []) as PlanResumen[])
+      })
+      .catch(() => vigente && setAlumnos([]))
+    return () => {
+      vigente = false
+    }
   }, [lunes])
 
   const filas = (alumnos ?? []).map((a) => {
@@ -88,7 +95,7 @@ export default function Planes() {
                   </span>
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                      f.estado === 'publicado' ? 'bg-ok text-white' : f.estado === 'borrador' ? 'bg-parcial text-[#0B1B3A]' : 'bg-mal/15 text-mal'
+                      f.estado === 'publicado' ? 'bg-ok text-sobre-ok' : f.estado === 'borrador' ? 'bg-parcial text-[#0B1B3A]' : 'bg-mal/15 text-mal'
                     }`}
                   >
                     {f.estado === 'publicado' ? 'Publicado' : f.estado === 'borrador' ? 'Borrador' : 'Sin plan'}

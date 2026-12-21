@@ -328,7 +328,7 @@ function TabCalendario({ alumnoId, registros, perfil, sintomas, recargar }: Dato
                 disabled={d.fecha > hoy}
                 onClick={() => setElegido(d.fecha)}
                 aria-label={`${formatoFecha(d.fecha)}${d.real ? ', período' : d.previsto ? ', período previsto' : d.fase ? `, fase ${d.fase}` : ''}${d.sintomas ? ', con síntomas' : ''}`}
-                className={`relative flex aspect-square min-h-10 items-center justify-center rounded-xl text-sm font-semibold ${d.fecha === hoy ? 'ring-2 ring-tinta' : ''} ${elegido === d.fecha ? 'outline outline-2 outline-ciclo' : ''} disabled:cursor-default`}
+                className={`relative flex aspect-square min-h-11 items-center justify-center rounded-xl text-sm font-semibold ${d.fecha === hoy ? 'ring-2 ring-tinta' : ''} ${elegido === d.fecha ? 'outline outline-2 outline-ciclo' : ''} disabled:cursor-default`}
                 style={estilo}
               >
                 {Number(d.fecha.slice(8))}
@@ -452,7 +452,7 @@ function TabAjustes({ alumnoId, registros, perfil, recargar }: Datos) {
             : perfil.compartir === 'fase'
               ? 'Ve el día y la fase estimada para ajustar tu plan. No ve tus síntomas.'
               : 'Ve la fase y los síntomas que registres, con sus notas.'}
-          {' '}Nunca ve tu anticonceptivo ni tus condiciones.
+          {' '}Nunca ve tu anticonceptivo ni tus condiciones (si no hay fases para mostrar, solo ve eso).
         </p>
         {perfil.compartir !== 'nada' && (
           <label className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-xl bg-fondo px-3 py-2">

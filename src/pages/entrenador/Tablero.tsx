@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { supabase } from '../../lib/supabase'
 import { cargarSemanas } from '../../lib/consultas'
-import { alertasAlumno, estadoDeuda } from '../../lib/calculos'
+import { alertasAlumno, estadoDeuda, kmSemana } from '../../lib/calculos'
 import { cargarCiclosCompartidos, faseCompartida, type CicloCompartido } from '../../lib/ciclo'
-import { kmCorridos } from '../../lib/extras'
+import { cargarCarrerasExtra, type ActividadExtra } from '../../lib/extras'
 import { cargarCargas, estadoCarga, recomendarDescarga, type Carga } from '../../lib/descargas'
-import { fechaLarga, hoyPY, lunesDe, rangoSemana } from '../../lib/fechas'
+import { fechaLarga, hoyPY, lunesDe, rangoSemana, sumarDias } from '../../lib/fechas'
 import { formatoFecha, formatoKm } from '../../lib/formato'
 import { FormUmbral } from '../../components/salud/Descargas'
+import { cargarAlertas, type Alerta } from '../../lib/alertas'
 import type { Alumno, Cuota, SemanaCompleta } from '../../lib/tipos'
 import type { Perfil } from '../../lib/sesion'
 import { Pantalla } from '../../components/Pantalla'
@@ -17,7 +18,7 @@ import { Avatar, Cargando, Indicador, MensajeError, Pestanas, Tarjeta, Titulo } 
 
 type EstadoHoy = 'hecho' | 'pendiente' | 'descanso' | 'sin_plan'
 const ESTADO: Record<EstadoHoy, { texto: string; borde: string; chip: string }> = {
-  hecho: { texto: '✓ Entrenó hoy', borde: 'var(--color-ok)', chip: 'bg-ok text-white' },
+  hecho: { texto: '✓ Entrenó hoy', borde: 'var(--color-ok)', chip: 'bg-ok text-sobre-ok' },
   pendiente: { texto: '⏳ Falta cargar', borde: 'var(--color-azul)', chip: 'bg-azul/15 text-azul' },
   descanso: { texto: '😌 Descanso', borde: 'transparent', chip: 'bg-borde text-texto-2' },
   sin_plan: { texto: '⚠ Sin plan', borde: 'var(--color-mal)', chip: 'bg-mal/15 text-mal' },
@@ -30,6 +31,13 @@ export default function Tablero() {
   const [alumnos, setAlumnos] = useState<Alumno[] | null>(null)
   const [semanas, setSemanas] = useState<SemanaCompleta[]>([])
   const [cuotas, setCuotas] = useState<Cuota[]>([])
+  const [extras, setExtras] = useState<ActividadExtra[]>([])
+  const [alertasSalud, setAlertasSalud] = useState<Alerta[]>([])
+  useEffect(() => {
+    cargarAlertas()
+      .then(({ alertas }) => setAlertasSalud(alertas))
+      .catch(() => {})
+  }, [])
   const [perfiles, setPerfiles] = useState<Record<string, Perfil>>({})
   const [ciclos, setCiclos] = useState<Map<string, CicloCompartido>>(new Map())
   const [error, setError] = useState('')
@@ -45,12 +53,14 @@ export default function Tablero() {
   useEffect(() => {
     ;(async () => {
       try {
-        const [a, s, c, pr] = await Promise.all([
+        const [a, s, c, pr, ex] = await Promise.all([
           supabase.from('alumnos').select('*').eq('activo', true).order('nombre'),
-          cargarSemanas({ desde: lunes, hasta: lunes }),
+          cargarSemanas({ desde: sumarDias(lunes, -14), hasta: lunes }),
           supabase.from('cuotas').select('*').eq('estado', 'pendiente').lt('vencimiento', hoy),
           supabase.from('profiles').select('*').eq('rol', 'alumno'),
+          cargarCarrerasExtra(lunes, sumarDias(lunes, 6)),
         ])
+        setExtras(ex)
         if (a.error) throw a.error
         const lista = a.data as Alumno[]
         setAlumnos(lista)
@@ -70,24 +80,25 @@ export default function Tablero() {
   const filas = useMemo(
     () =>
       (alumnos ?? []).map((a) => {
-        const sem = semanas.find((s) => s.alumno_id === a.id)
+        const propias = semanas.filter((s) => s.alumno_id === a.id)
+        const sem = propias.find((s) => s.semana_inicio === lunes)
         const ses = sem?.sesiones ?? []
         const activas = ses.filter((s) => s.tipo !== 'descanso')
         const deHoy = activas.filter((s) => s.fecha === hoy)
         const estado: EstadoHoy = !sem ? 'sin_plan' : !deHoy.length ? 'descanso' : deHoy.every((s) => s.registro) ? 'hecho' : 'pendiente'
         const porEvaluar = ses.filter((s) => s.registro && !s.evaluacion).length
-        const alertas = alertasAlumno(sem ? [sem] : [], hoy)
+        const alertas = alertasAlumno(propias, hoy)
+        // Mismas alertas que Alumnos y Alertas (salud y carga); cuotas tienen su propio chip.
+        for (const x of alertasSalud) if (x.alumnoId === a.id && x.icono !== '⏳' && x.icono !== '💳') alertas.push(`${x.icono} ${x.titulo}`)
         const deuda = estadoDeuda(cuotas.filter((c) => c.alumno_id === a.id), hoy)
-        const kmPlan = activas.reduce((t, s) => t + Number(s.distancia_km ?? 0), 0)
-        const kmHecho = activas.reduce((t, s) => t + (s.registro ? kmCorridos(s.registro) : 0), 0)
+        const { kmPlan, kmHecho, kmPlanHasta: kmHastaHoy } = kmSemana(ses, extras.filter((e) => e.alumno_id === a.id), hoy)
         // Lo que debería llevar hasta hoy, para comparar justo a mitad de semana.
-        const kmHastaHoy = activas.filter((s) => s.fecha <= hoy).reduce((t, s) => t + Number(s.distancia_km ?? 0), 0)
         const c = ciclos.get(a.id)
         const fase = c ? faseCompartida(c.registros, c.info, hoy) : null
         const carga = cargas?.find((x) => x.alumno_id === a.id) ?? null
         return { a, estado, porEvaluar, alertas, deuda, kmPlan, kmHecho, kmHastaHoy, fase, carga }
       }),
-    [alumnos, semanas, cuotas, ciclos, cargas, hoy],
+    [alumnos, semanas, cuotas, ciclos, cargas, extras, alertasSalud, hoy],
   )
 
   const cuenta = (e: EstadoHoy) => filas.filter((f) => f.estado === e).length
@@ -143,7 +154,7 @@ export default function Tablero() {
                             ⚠ {f.alertas.length}
                           </span>
                         )}
-                        {f.deuda.vencidas.length > 0 && <span className="rounded-full bg-mal px-1.5 text-[0.7rem] font-bold text-white">💸 cuota</span>}
+                        {f.deuda.vencidas.length > 0 && <span className="rounded-full bg-mal px-1.5 text-[0.7rem] font-bold text-sobre-mal">💸 cuota</span>}
                         {f.fase && <ChipFase e={f.fase} corto />}
                         {f.carga && estadoCarga(f.carga).nivel === 'toca' && (
                           <span className="rounded-full bg-[#FF6B6B]/15 px-1.5 text-[0.7rem] font-bold text-[#FF6B6B]" title={`${formatoKm(f.carga.km)} km desde la última descarga`}>
@@ -234,7 +245,7 @@ function Descargas({ filas, onCambio }: { filas: { a: Alumno; carga: Carga | nul
                   type="button"
                   onClick={() => recomendar(f)}
                   disabled={enviando === f.a.id}
-                  className="boton-accion min-h-10 shrink-0 rounded-full px-3 text-xs font-bold"
+                  className="boton-accion min-h-11 shrink-0 rounded-full px-3 text-xs font-bold"
                   aria-label={`Recomendar descarga a ${f.a.nombre}`}
                 >
                   {enviando === f.a.id ? '…' : '💬 Recomendar'}

@@ -18,7 +18,7 @@ const SENSACIONES = [
 export function ChipExtra({ a, onBorrar }: { a: ActividadExtra; onBorrar?: () => void }) {
   const partes = [`${a.duracion_min} min`, textoDistancia(a), a.ritmo_seg ? `${formatoRitmo(a.ritmo_seg)}/km` : null, a.fc_prom ? `❤️ ${a.fc_prom}` : null, a.sensacion ? SENSACIONES[a.sensacion - 1].texto : null].filter(Boolean)
   return (
-    <div className="flex items-start justify-between gap-2 rounded-xl bg-[#0F6E78]/10 px-3 py-2 text-sm">
+    <div className="flex items-start justify-between gap-2 rounded-xl bg-pista/10 px-3 py-2 text-sm">
       <div className="min-w-0">
         <p>
           <span aria-hidden="true">{DEPORTES[a.deporte].emoji}</span> <b>{nombreActividad(a)}</b>

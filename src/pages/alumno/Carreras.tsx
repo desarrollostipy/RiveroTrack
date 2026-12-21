@@ -6,7 +6,7 @@ import { mensajeError } from '../../lib/consultas'
 import { notificar } from '../../lib/push'
 import { Link } from 'react-router'
 import { hoyPY } from '../../lib/fechas'
-import { leerDuracion } from '../../lib/formato'
+import { leerDuracion, tipearDuracion } from '../../lib/formato'
 import type { Competencia } from '../../lib/tipos'
 import { Pantalla } from '../../components/Pantalla'
 import { DetalleCompetencia, FormResultado, OpcionesDistancia, SelectorDisciplina } from '../../components/Competencias'
@@ -72,7 +72,7 @@ export default function Carreras() {
           {proximas.map((c) => (
             <DetalleCompetencia key={c.id} c={c}>
               {c.estado === 'aprobada' && disciplinaDe(c) === 'running' && (
-                <Link to={`/carrera/${c.id}`} className="flex min-h-11 items-center justify-center rounded-xl bg-azul font-semibold text-white">
+                <Link to={`/carrera/${c.id}`} className="flex min-h-11 items-center justify-center rounded-xl bg-azul font-semibold text-sobre-azul">
                   🏁 Modo carrera
                 </Link>
               )}
@@ -180,7 +180,7 @@ function Proponer({ abierta, onCerrar, onListo }: { abierta: boolean; onCerrar: 
         </div>
       </div>
       <Campo id="prop-lugar" label="Lugar (opcional)" placeholder="Ej: Costanera de Asunción" value={lugar} onChange={(e) => setLugar(e.target.value)} />
-      <Campo id="prop-obj" label="Tiempo que te gustaría hacer (opcional)" placeholder="50:00" value={objetivo} onChange={(e) => setObjetivo(e.target.value)} />
+      <Campo id="prop-obj" label="Tiempo que te gustaría hacer (opcional)" placeholder="50:00" inputMode="numeric" value={objetivo} onChange={(e) => setObjetivo(tipearDuracion(e.target.value))} />
       <AreaTexto
         id="prop-com"
         label="Comentario para tu entrenador (opcional)"

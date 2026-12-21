@@ -1,7 +1,7 @@
 // Fartlek: cambios de ritmo por tiempo. Ej: 60′ alternando 3′ @4:30 y 1′ @5:30.
 // El plan guarda lo que pide el entrenador; el registro, lo que hizo el alumno
 // (con su ritmo promedio en los tramos rápidos y en los suaves).
-import { formatoKm, formatoRitmo } from './formato'
+import { formatoRitmo } from './formato'
 
 export type Fartlek = {
   total_min: number
@@ -53,14 +53,6 @@ export function textoFartlek(f: Fartlek) {
   const { ciclos, resto } = ciclosFartlek(f)
   const tramo = (seg: number, r: number | null) => `${textoTramo(seg)}${r ? ` @${formatoRitmo(r)}` : ''}`
   return `Fartlek ${f.total_min}′: ${ciclos} × (${tramo(f.rapido_seg, f.rapido_ritmo)} + ${tramo(f.suave_seg, f.suave_ritmo)})${resto ? ` + ${textoTramo(resto)}` : ''}`
-}
-
-/** Lo que hizo el alumno, corto: "rápidos 4:32 · suaves 5:28 · ≈12,4 km" */
-export function textoFartlekReal(f: Fartlek) {
-  const km = kmFartlek(f)
-  return [f.rapido_ritmo ? `rápidos ${formatoRitmo(f.rapido_ritmo)}` : null, f.suave_ritmo ? `suaves ${formatoRitmo(f.suave_ritmo)}` : null, km ? `≈${formatoKm(km)} km` : null]
-    .filter(Boolean)
-    .join(' · ')
 }
 
 /** Lo que hizo el alumno en cada repetición: tramo de carrera y su recuperación (tiempo y ritmo). */

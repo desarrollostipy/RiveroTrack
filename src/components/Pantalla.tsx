@@ -25,7 +25,7 @@ export function Pantalla({ titulo, subtitulo, volver, derecha, children }: Props
           <button
             type="button"
             onClick={irAtras}
-            className="-ml-1 mb-1 inline-flex min-h-10 items-center gap-1 rounded-full border border-borde bg-superficie px-3 text-sm font-semibold text-tinta hover:border-azul/50"
+            className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-1 rounded-full border border-borde bg-superficie px-3 text-sm font-semibold text-tinta hover:border-azul/50"
           >
             <span aria-hidden="true">←</span> Volver
           </button>

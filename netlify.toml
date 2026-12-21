@@ -30,6 +30,13 @@
     Strict-Transport-Security = "max-age=31536000"
 
 # La app es de una sola página: cualquier ruta devuelve index.html.
+# Pero un archivo de /assets que ya no existe (versión vieja) responde "no existe" (404)
+# en vez de index.html: así la app se da cuenta y se recarga sola con la versión nueva.
+[[redirects]]
+  from = "/assets/*"
+  to = "/404"
+  status = 404
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

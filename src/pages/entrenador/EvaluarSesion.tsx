@@ -158,7 +158,7 @@ export default function EvaluarSesion() {
       volver={enSerie ? '/alumnos' : `/alumnos/${alumno.id}`}
       derecha={
         enSerie ? (
-          <button type="button" onClick={siguiente} className="flex min-h-10 items-center gap-1 rounded-full border border-borde bg-superficie px-3 text-sm font-semibold">
+          <button type="button" onClick={siguiente} className="flex min-h-11 items-center gap-1 rounded-full border border-borde bg-superficie px-3 text-sm font-semibold">
             Saltar ›
           </button>
         ) : undefined
@@ -211,7 +211,7 @@ export default function EvaluarSesion() {
               )}
               {r.duracion_seg && <p>{formatoDuracion(r.duracion_seg)}</p>}
               <ResumenPista bloques={leerBloques(r.pista_bloques)} />
-              {r.recuperacion_km ? <p className="text-xs text-[#0F6E78]">🔁 + {formatoKm(r.recuperacion_km)} km trotados en las recuperaciones</p> : null}
+              {r.recuperacion_km ? <p className="text-xs text-pista">🔁 + {formatoKm(r.recuperacion_km)} km trotados en las recuperaciones</p> : null}
               <FartlekHecho real={leerFartlek(r.fartlek)} plan={leerFartlek(s.fartlek)} ciclos={leerCiclos(r.fartlek)} />
               {(r.calentamiento_km || r.calentamiento_min || r.calentamiento_garmin_url) && (
                 <ParteRegistrada titulo="🔥 Calentamiento" km={r.calentamiento_km} min={r.calentamiento_min} fcp={r.calentamiento_fc_prom} fcm={r.calentamiento_fc_max} link={r.calentamiento_garmin_url} />
@@ -306,9 +306,9 @@ export default function EvaluarSesion() {
         <div className="grid grid-cols-3 gap-2">
           {(
             [
-              ['cumplio', 'Cumplió', 'bg-ok text-white'],
+              ['cumplio', 'Cumplió', 'bg-ok text-sobre-ok'],
               ['parcial', 'Parcial', 'bg-parcial text-[#0B1B3A]'],
-              ['no_cumplio', 'No cumplió', 'bg-mal text-white'],
+              ['no_cumplio', 'No cumplió', 'bg-mal text-sobre-mal'],
             ] as const
           ).map(([valor, texto, clase]) => (
             <button

@@ -102,13 +102,13 @@ export function EditorPista({ inicial, onChange }: { inicial: BloquePista[]; onC
                 {b.reps.length} × {textoDistanciaRep(b.distancia_m)}
               </p>
               <div className="flex gap-1">
-                <Boton variante="borde" className="!min-h-9 !px-3" aria-label="Una repetición menos" onClick={() => cambiar(b.clave, (x) => ({ ...x, reps: x.reps.slice(0, Math.max(1, x.reps.length - 1)) }))}>
+                <Boton variante="borde" className="!min-h-11 !px-3" aria-label="Una repetición menos" onClick={() => cambiar(b.clave, (x) => ({ ...x, reps: x.reps.slice(0, Math.max(1, x.reps.length - 1)) }))}>
                   −
                 </Boton>
-                <Boton variante="borde" className="!min-h-9 !px-3" aria-label="Una repetición más" onClick={() => cambiar(b.clave, (x) => ({ ...x, reps: [...x.reps, repVacia(x.distancia_m)] }))}>
+                <Boton variante="borde" className="!min-h-11 !px-3" aria-label="Una repetición más" onClick={() => cambiar(b.clave, (x) => ({ ...x, reps: [...x.reps, repVacia(x.distancia_m)] }))}>
                   +
                 </Boton>
-                <Boton variante="texto" className="!min-h-9 !px-2 text-mal" onClick={() => confirm('¿Quitar este bloque?') && setBloques((l) => l.filter((x) => x.clave !== b.clave))}>
+                <Boton variante="texto" className="!min-h-11 !px-2 text-mal" onClick={() => confirm('¿Quitar este bloque?') && setBloques((l) => l.filter((x) => x.clave !== b.clave))}>
                   Quitar
                 </Boton>
               </div>
@@ -127,7 +127,7 @@ export function EditorPista({ inicial, onChange }: { inicial: BloquePista[]; onC
                         <input
                           inputMode="numeric"
                           aria-label={`Repetición ${i + 1}, ${t.length > 1 ? `vuelta ${k + 1}` : 'tiempo'}`}
-                          className="min-h-10 rounded-lg border border-borde bg-superficie px-1 text-center font-mono text-base text-tinta"
+                          className="min-h-11 rounded-lg border border-borde bg-superficie px-1 text-center font-mono text-base text-tinta"
                           placeholder={m === 400 ? '1:28' : m <= 200 ? '32' : ''}
                           value={r.vueltas[k] ?? ''}
                           onChange={(e) =>
@@ -140,18 +140,18 @@ export function EditorPista({ inicial, onChange }: { inicial: BloquePista[]; onC
                       </label>
                     ))}
                     {t.length > 1 && (
-                      <span className="flex min-h-10 min-w-11 flex-col justify-end text-[0.65rem] text-texto-2">
+                      <span className="flex min-h-11 min-w-11 flex-col justify-end text-[0.65rem] text-texto-2">
                         Total
                         <b className="font-mono text-base text-tinta">{tot ? textoTiempo(tot) : '—'}</b>
                       </span>
                     )}
                     {i < b.reps.length - 1 && (
-                      <label className="ml-auto flex w-[3.6rem] flex-col text-[0.65rem] text-[#0F6E78]">
+                      <label className="ml-auto flex w-[3.6rem] flex-col text-[0.65rem] text-pista">
                         Recup.
                         <input
                           inputMode="numeric"
                           aria-label={`Recuperación después de la repetición ${i + 1}`}
-                          className="min-h-10 rounded-lg border border-[#0F6E78]/40 bg-[#0F6E78]/5 px-1 text-center font-mono text-base text-tinta"
+                          className="min-h-11 rounded-lg border border-pista/40 bg-pista/5 px-1 text-center font-mono text-base text-tinta"
                           placeholder="1:30"
                           value={r.rec}
                           onChange={(e) => cambiar(b.clave, (x) => ({ ...x, reps: x.reps.map((y, j) => (j === i ? { ...y, rec: formatearTiempoTipeo(e.target.value) } : y)) }))}
@@ -165,7 +165,7 @@ export function EditorPista({ inicial, onChange }: { inicial: BloquePista[]; onC
             {b.reps.length > 1 && (
               <button
                 type="button"
-                className="mt-2 text-xs font-semibold text-[#0F6E78] underline"
+                className="mt-2 text-xs font-semibold text-pista underline"
                 onClick={() =>
                   cambiar(b.clave, (x) => {
                     const primera = x.reps.find((y) => y.rec)?.rec ?? ''
@@ -214,7 +214,7 @@ export function EditorPista({ inicial, onChange }: { inicial: BloquePista[]; onC
               type="button"
               aria-pressed={!otra && distancia === m}
               onClick={() => (setDistancia(m), setOtra(''))}
-              className={`min-h-9 rounded-full border px-3 text-sm font-semibold ${!otra && distancia === m ? 'border-transparent bg-azul text-white' : 'border-borde bg-superficie'}`}
+              className={`min-h-11 rounded-full border px-3 text-sm font-semibold ${!otra && distancia === m ? 'border-transparent bg-azul text-sobre-azul' : 'border-borde bg-superficie'}`}
             >
               {textoDistanciaRep(m)}
             </button>
@@ -437,8 +437,8 @@ function ModoRecuperacion({ b, onCambiar }: { b: BloqueUI; onCambiar: (modo: Rec
   const metros = metrosRecuperacion(aBloques([b])[0])
   const otra = !!b.rec_m && !METROS_REC.includes(m)
   return (
-    <div className="mt-2 rounded-lg bg-[#0F6E78]/5 p-2">
-      <p className="text-xs font-semibold text-[#0F6E78]">¿Cómo recuperaste entre repeticiones?</p>
+    <div className="mt-2 rounded-lg bg-pista/5 p-2">
+      <p className="text-xs font-semibold text-pista">¿Cómo recuperaste entre repeticiones?</p>
       <div className="mt-1 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Cómo recuperaste">
         {OPCIONES_REC.map((o) => (
           <button
@@ -447,7 +447,7 @@ function ModoRecuperacion({ b, onCambiar }: { b: BloqueUI; onCambiar: (modo: Rec
             role="radio"
             aria-checked={b.rec_modo === o.valor}
             onClick={() => onCambiar(b.rec_modo === o.valor ? null : o.valor, b.rec_m)}
-            className={`min-h-9 rounded-full border px-3 text-sm font-semibold ${b.rec_modo === o.valor ? 'border-[#0F6E78] bg-[#0F6E78] text-white' : 'border-borde bg-superficie'}`}
+            className={`min-h-11 rounded-full border px-3 text-sm font-semibold ${b.rec_modo === o.valor ? 'border-pista bg-pista text-sobre-azul' : 'border-borde bg-superficie'}`}
           >
             {o.texto}
           </button>
@@ -462,7 +462,7 @@ function ModoRecuperacion({ b, onCambiar }: { b: BloqueUI; onCambiar: (modo: Rec
               type="button"
               aria-pressed={m === x}
               onClick={() => onCambiar('trote', String(x))}
-              className={`min-h-9 rounded-full border px-3 font-mono text-sm ${m === x ? 'border-[#0F6E78] bg-[#0F6E78] text-white' : 'border-borde bg-superficie'}`}
+              className={`min-h-11 rounded-full border px-3 font-mono text-sm ${m === x ? 'border-pista bg-pista text-sobre-azul' : 'border-borde bg-superficie'}`}
             >
               {x} m
             </button>
@@ -471,14 +471,14 @@ function ModoRecuperacion({ b, onCambiar }: { b: BloqueUI; onCambiar: (modo: Rec
             inputMode="numeric"
             aria-label="Otra distancia de recuperación en metros"
             placeholder="otra"
-            className={`min-h-9 w-16 rounded-full border px-2 text-center font-mono text-sm ${otra ? 'border-[#0F6E78]' : 'border-borde'} bg-superficie`}
+            className={`min-h-11 w-16 rounded-full border px-2 text-center font-mono text-sm ${otra ? 'border-pista' : 'border-borde'} bg-superficie`}
             value={otra ? b.rec_m : ''}
             onChange={(e) => onCambiar('trote', e.target.value.replace(/\D/g, '').slice(0, 4))}
           />
         </div>
       )}
       {metros > 0 && (
-        <p className="mt-1 text-xs font-semibold text-[#0F6E78]">+ {metros >= 1000 ? `${formatoKm(metros / 1000)} km` : `${metros} m`} trotados: suman a tus km del día</p>
+        <p className="mt-1 text-xs font-semibold text-pista">+ {metros >= 1000 ? `${formatoKm(metros / 1000)} km` : `${metros} m`} trotados: suman a tus km del día</p>
       )}
       {b.rec_modo === 'trote' && !m && <p className="mt-1 text-xs text-texto-2">Elegí cuántos metros trotaste en cada recuperación.</p>}
     </div>
@@ -502,7 +502,7 @@ export function ResumenPista({ bloques }: { bloques: BloquePista[] }) {
                 <li key={j} className="rounded-lg bg-superficie px-2 py-1 font-mono text-xs" title={tramos(b.distancia_m).length > 1 ? r.vueltas.map(aTexto).join(' + ') : undefined}>
                   {j + 1}) {tot ? textoTiempo(tot) : '—'}
                   {tramos(b.distancia_m).length > 1 && tot ? <span className="text-texto-2"> ({r.vueltas.map(aTexto).join('+')})</span> : null}
-                  {r.rec_seg ? <span className="text-[#0F6E78]"> · rec {aTexto(r.rec_seg)}</span> : null}
+                  {r.rec_seg ? <span className="text-pista"> · rec {aTexto(r.rec_seg)}</span> : null}
                 </li>
               )
             })}

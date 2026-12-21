@@ -47,7 +47,7 @@ export function BannerCiclo({ alumnoId, activo }: { alumnoId: string; activo: bo
       </p>
       <p className="text-sm">
         Estimado · {e.atrasado ? `se esperaba entre el ${formatoFecha(e.ventana[0])} y el ${formatoFecha(e.ventana[1])}` : `próximo entre el ${formatoFecha(e.ventana[0])} y el ${formatoFecha(e.ventana[1])}`}
-        {info.hormonal ? ' · usa anticonceptivo hormonal (sin fases)' : ''}
+        {info.hormonal ? ' · sin fases para mostrar' : ''}
       </p>
       {info.nivel === 'sintomas' && reciente && (
         <p className="mt-1 text-sm">

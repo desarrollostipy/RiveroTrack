@@ -98,7 +98,7 @@ export function textoBloque(b: BloquePista) {
 export function leerBloques(x: unknown): BloquePista[] {
   if (!Array.isArray(x)) return []
   return x
-    .filter((b) => b && typeof b.distancia_m === 'number' && Array.isArray(b.reps))
+    .filter((b) => b && typeof b.distancia_m === 'number' && b.distancia_m > 0 && Array.isArray(b.reps))
     .map((b) => ({
       distancia_m: b.distancia_m,
       rec_modo: b.rec_modo === 'parado' || b.rec_modo === 'caminando' || b.rec_modo === 'trote' ? (b.rec_modo as RecModo) : null,

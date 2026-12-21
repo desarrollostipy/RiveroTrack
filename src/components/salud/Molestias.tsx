@@ -9,7 +9,7 @@ import { Boton, Campo, MensajeError, Opciones, Tarjeta, Titulo, Vacio } from '..
 import { MapaCuerpo } from './MapaCuerpo'
 
 function colorIntensidad(n: number) {
-  return n >= 7 ? 'bg-mal text-white' : n >= 4 ? 'bg-parcial text-[#0B1B3A]' : 'bg-ok/15 text-ok'
+  return n >= 7 ? 'bg-mal text-sobre-mal' : n >= 4 ? 'bg-parcial text-[#0B1B3A]' : 'bg-ok/15 text-ok'
 }
 
 /**

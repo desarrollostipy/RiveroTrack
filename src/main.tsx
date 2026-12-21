@@ -7,6 +7,7 @@ import './index.css'
 import { aplicarTema, seguirSistema } from './lib/tema'
 import { vigilarVersion } from './lib/version'
 import { ErrorPantalla } from './components/ErrorPantalla'
+import { AvisoSinRed } from './components/ui'
 
 aplicarTema()
 seguirSistema()
@@ -17,6 +18,7 @@ createRoot(document.getElementById('root')!).render(
     <ErrorPantalla>
       <BrowserRouter>
         <SesionProvider>
+          <AvisoSinRed />
           <App />
         </SesionProvider>
       </BrowserRouter>

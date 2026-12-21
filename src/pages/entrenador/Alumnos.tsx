@@ -14,7 +14,7 @@ import { useNoLeidos } from '../../lib/chat'
 import { useGrupos } from '../../lib/grupos'
 import { EtiquetaGrupo } from './Grupos'
 import type { Perfil } from '../../lib/sesion'
-import { cargarAlertas } from '../../lib/alertas'
+import { cargarAlertas, type Alerta } from '../../lib/alertas'
 
 type Filtro = 'todos' | 'por_evaluar' | 'alertas'
 
@@ -34,10 +34,14 @@ export default function Alumnos() {
   const [solicitudes, setSolicitudes] = useState(0)
   const [carrerasPendientes, setCarrerasPendientes] = useState(0)
   const [avisos, setAvisos] = useState<{ rojas: number; total: number } | null>(null)
+  const [alertasSalud, setAlertasSalud] = useState<Alerta[]>([])
   const [comprobantes, setComprobantes] = useState(0)
 
   useEffect(() => {
-    cargarAlertas().then(({ alertas }) => setAvisos({ rojas: alertas.filter((a) => a.nivel === 'rojo').length, total: alertas.length }))
+    cargarAlertas().then(({ alertas }) => {
+      setAvisos({ rojas: alertas.filter((a) => a.nivel === 'rojo').length, total: alertas.length })
+      setAlertasSalud(alertas)
+    })
     supabase.from('comprobantes_pago').select('id', { count: 'exact', head: true }).eq('estado', 'pendiente').then(({ count }) => setComprobantes(count ?? 0))
   }, [])
 
@@ -69,11 +73,17 @@ export default function Alumnos() {
 
   // Realtime: cuando un alumno registra una sesión, se actualiza sola.
   useEffect(() => {
+    let espera: ReturnType<typeof setTimeout> | undefined
     const canal = supabase
       .channel('panel-alumnos')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'sesiones_registradas' }, () => cargar())
+      // Se espera un momento: guardar una sesión dispara varios cambios seguidos.
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sesiones_registradas' }, () => {
+        clearTimeout(espera)
+        espera = setTimeout(() => cargar(), 1500)
+      })
       .subscribe()
     return () => {
+      clearTimeout(espera)
       supabase.removeChannel(canal)
     }
   }, [cargar])
@@ -90,10 +100,12 @@ export default function Alumnos() {
         const alertas = alertasAlumno(propias, hoy)
         if (!actual) alertas.unshift('Sin plan para esta semana')
         else if (actual.estado === 'borrador') alertas.unshift('Plan de esta semana en borrador (no lo ve)')
+        // Mismas alertas que la pantalla Alertas (salud y carga), sin repetir 'sin registrar' ni cuotas.
+        for (const x of alertasSalud) if (x.alumnoId === a.id && x.icono !== '⏳' && x.icono !== '💳') alertas.push(`${x.icono} ${x.titulo}`)
         const deuda = estadoDeuda(cuotas.filter((c) => c.alumno_id === a.id), hoy)
         return { a, actual, sesiones, hechas: activas.filter((s) => s.registro).length, plan: activas.length, porEvaluar, pendientes, alertas, deuda }
       }),
-    [alumnos, semanas, cuotas, lunes, hoy],
+    [alumnos, semanas, cuotas, alertasSalud, lunes, hoy],
   )
 
   const conAlertas = filas.filter((f) => f.alertas.length)
@@ -122,7 +134,7 @@ export default function Alumnos() {
           <Link
             to="/alumnos/nuevo"
             aria-label="Dar de alta un alumno"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-azul text-2xl font-bold text-white hover:bg-azul-hover"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-azul text-2xl font-bold text-sobre-azul hover:bg-azul-hover"
           >
             +
           </Link>
@@ -147,16 +159,35 @@ export default function Alumnos() {
             ›
           </span>
         </Link>
+        {/* Primero lo urgente (evaluar y alertas), después el resto. El Muro y lo demás está en ☰ Herramientas. */}
+        {tanda.length > 0 && (
+          <Link
+            to={`/evaluar/${tanda[0]}?n=${tanda.length}&cola=${tanda.slice(1).join(',')}`}
+            className="boton-accion col-span-2 flex min-h-14 items-center justify-between gap-2 rounded-3xl px-4 py-3 font-bold"
+          >
+            <span>⚡ Evaluar en serie ({tanda.length})</span>
+            <span className="text-sm font-semibold opacity-80">una tras otra ›</span>
+          </Link>
+        )}
         <Link
-          to="/resumen-semanal"
-          className="col-span-2 flex min-h-14 items-center justify-between gap-2 rounded-3xl border-2 border-azul bg-superficie px-4 py-3 font-semibold"
+          to="/alertas"
+          className={`flex min-h-14 items-center gap-2 rounded-2xl px-3 font-semibold ${avisos?.rojas ? 'bg-mal text-sobre-mal' : 'border border-borde bg-superficie hover:border-azul'}`}
         >
-          <span>
-            <span className="block font-bold">📋 Resumen semanal</span>
-            <span className="text-sm font-normal text-texto-2">La semana de cada alumno y su evaluación</span>
+          <span className="text-2xl" aria-hidden="true">
+            🔔
           </span>
-          <span aria-hidden="true" className="text-2xl text-azul">
-            ›
+          <span className="leading-tight">
+            Alertas
+            {avisos && avisos.total > 0 && <span className="block text-xs font-normal opacity-90">{avisos.rojas ? `${avisos.rojas} para atender hoy` : `${avisos.total} para mirar`}</span>}
+          </span>
+        </Link>
+        <Link to="/resumen-semanal" className="flex min-h-14 items-center gap-2 rounded-2xl border border-borde bg-superficie px-3 font-semibold hover:border-azul">
+          <span className="text-2xl" aria-hidden="true">
+            📋
+          </span>
+          <span className="leading-tight">
+            Resumen semanal
+            <span className="block text-xs font-normal text-texto-2">Evaluar la semana</span>
           </span>
         </Link>
         <Link to="/asistente" className="flex min-h-14 items-center gap-2 rounded-2xl border border-borde bg-superficie px-3 font-semibold hover:border-azul">
@@ -168,45 +199,18 @@ export default function Alumnos() {
             <span className="block text-xs font-normal text-texto-2">Informe de la semana</span>
           </span>
         </Link>
-        <Link to="/equipo" className="flex min-h-14 items-center gap-2 rounded-2xl border border-borde bg-superficie px-3 font-semibold hover:border-azul">
-          <span className="text-2xl" aria-hidden="true">
-            👏
-          </span>
-          <span className="leading-tight">
-            Muro del equipo
-            <span className="block text-xs font-normal text-texto-2">Aplaudí a tus alumnos</span>
-          </span>
-        </Link>
-        {tanda.length > 0 && (
-          <Link
-            to={`/evaluar/${tanda[0]}?n=${tanda.length}&cola=${tanda.slice(1).join(',')}`}
-            className="boton-accion col-span-2 flex min-h-14 items-center justify-between gap-2 rounded-3xl px-4 py-3 font-bold"
-          >
-            <span>⚡ Evaluar en serie ({tanda.length})</span>
-            <span className="text-sm font-semibold opacity-80">una tras otra ›</span>
-          </Link>
-        )}
         <Link to="/agenda" className="flex min-h-14 items-center gap-2 rounded-2xl border border-borde bg-superficie px-3 font-semibold hover:border-azul">
           <span className="text-2xl" aria-hidden="true">
             📆
           </span>
-          Agenda de hoy
-        </Link>
-        <Link
-          to="/alertas"
-          className={`flex min-h-14 items-center gap-2 rounded-2xl px-3 font-semibold ${avisos?.rojas ? 'bg-mal text-white' : 'border border-borde bg-superficie hover:border-azul'}`}
-        >
-          <span className="text-2xl" aria-hidden="true">
-            🔔
-          </span>
-          <span>
-            Alertas
-            {avisos && avisos.total > 0 && <span className="block text-xs font-normal opacity-90">{avisos.rojas ? `${avisos.rojas} para atender hoy` : `${avisos.total} para mirar`}</span>}
+          <span className="leading-tight">
+            Agenda de hoy
+            <span className="block text-xs font-normal text-texto-2">Quién entrena hoy</span>
           </span>
         </Link>
       </div>
       {comprobantes > 0 && (
-        <Link to="/finanzas" className="flex min-h-14 items-center justify-between gap-2 rounded-2xl bg-ok px-4 py-3 font-semibold text-white">
+        <Link to="/finanzas" className="flex min-h-14 items-center justify-between gap-2 rounded-2xl bg-ok px-4 py-3 font-semibold text-sobre-ok">
           <span>
             🧾 {comprobantes} {comprobantes === 1 ? 'pago para revisar' : 'pagos para revisar'}
           </span>
@@ -216,7 +220,7 @@ export default function Alumnos() {
       {solicitudes > 0 && (
         <Link
           to="/solicitudes"
-          className="flex min-h-14 items-center justify-between gap-2 rounded-2xl bg-azul px-4 py-3 font-semibold text-white hover:bg-azul-hover"
+          className="flex min-h-14 items-center justify-between gap-2 rounded-2xl bg-azul px-4 py-3 font-semibold text-sobre-azul hover:bg-azul-hover"
         >
           <span>
             📝 {solicitudes} {solicitudes === 1 ? 'alumno nuevo se registró' : 'alumnos nuevos se registraron'}
@@ -296,10 +300,10 @@ export default function Alumnos() {
                     )}
                     <div className="flex flex-wrap gap-1.5">
                       {(noLeidos[f.a.id] ?? 0) > 0 && (
-                        <span className="rounded-full bg-azul px-2 py-0.5 text-xs font-bold text-white">💬 {noLeidos[f.a.id]} sin leer</span>
+                        <span className="rounded-full bg-azul px-2 py-0.5 text-xs font-bold text-sobre-azul">💬 {noLeidos[f.a.id]} sin leer</span>
                       )}
                       {f.deuda.vencidas.length > 0 && (
-                        <span className="rounded-full bg-mal px-2 py-0.5 text-xs font-bold text-white">Cuota vencida</span>
+                        <span className="rounded-full bg-mal px-2 py-0.5 text-xs font-bold text-sobre-mal">Cuota vencida</span>
                       )}
                       {f.porEvaluar > 0 && (
                         <span className="rounded-full border border-azul px-2 py-0.5 text-xs font-bold text-azul">{f.porEvaluar} por evaluar</span>

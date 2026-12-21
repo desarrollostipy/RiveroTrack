@@ -7,10 +7,23 @@ export const miles = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3
 
 export const formatoGs = (monto: number) => 'Gs. ' + miles(monto)
 
-// '2026-09-25' → '25/09'
+const DIA_PY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Asuncion', year: 'numeric', month: '2-digit', day: '2-digit' })
+
+/** Día en Paraguay de una fecha con hora ('2026-10-15T02:30:00Z' → '2026-10-14'). Una fecha sola queda igual. */
+export const fechaPY = (iso: string) => (iso.length > 10 ? DIA_PY.format(new Date(iso)) : iso)
+
+// '2026-09-25' → '25/09' (con hora, el día de Paraguay, no el de UTC)
 export const formatoFecha = (iso: string) => {
-  const [, m, d] = iso.slice(0, 10).split('-')
+  const [, m, d] = fechaPY(iso).split('-')
   return `${d}/${m}`
+}
+
+/** Tiempo de carrera mientras se tipea solo con números: "4830" → "48:30", "14530" → "1:45:30". */
+export function tipearDuracion(v: string) {
+  const d = v.replace(/\D/g, '').replace(/^0+(?=\d{3})/, '').slice(0, 6)
+  if (d.length <= 2) return d
+  if (d.length <= 4) return `${d.slice(0, -2)}:${d.slice(-2)}`
+  return `${d.slice(0, -4)}:${d.slice(-4, -2)}:${d.slice(-2)}`
 }
 
 // 300 → '5:00'

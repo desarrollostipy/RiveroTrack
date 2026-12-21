@@ -7,7 +7,7 @@ import { MiAlumnoProvider, useMiAlumno } from './lib/alumno'
 import { useNoLeidos } from './lib/chat'
 import { ConPestanas, type Pestana } from './components/ConPestanas'
 import { CargarRapido } from './components/CargarRapido'
-import { Boton, Cargando, Tarjeta } from './components/ui'
+import { Boton, Cargando, SinConexion, Tarjeta } from './components/ui'
 import { IconoAlumnos, IconoCarreras, IconoChat, IconoCuentas, IconoEvolucion, IconoHoy, IconoPlanes, IconoSemana } from './components/Iconos'
 import Ingreso from './pages/Ingreso'
 import PrimerUso from './pages/PrimerUso'
@@ -76,7 +76,7 @@ const pestanasAlumno = (chat: number): Pestana[] => [
   { a: '/progreso', texto: 'Progreso', icono: <IconoEvolucion /> },
 ]
 export default function App() {
-  const { cargando, session, perfil, salir } = useSesion()
+  const { cargando, session, perfil, salir, sinConexion, recargarPerfil } = useSesion()
   useActualizarAlNavegar()
 
   if (configFaltante) {
@@ -99,6 +99,8 @@ export default function App() {
       </Routes>
     )
   }
+
+  if (!perfil && sinConexion) return <SinConexion onReintentar={recargarPerfil} />
 
   if (!perfil) {
     return (

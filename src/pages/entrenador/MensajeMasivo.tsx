@@ -114,7 +114,7 @@ export default function MensajeMasivo() {
           <ul className="mt-2 grid max-h-64 grid-cols-2 gap-1 overflow-y-auto">
             {conApp.map((a) => (
               <li key={a.id}>
-                <label className="flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm hover:bg-fondo">
+                <label className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm hover:bg-fondo">
                   <input
                     type="checkbox"
                     className="h-5 w-5 accent-[var(--color-azul)]"

@@ -4,6 +4,9 @@
 import webpush from 'web-push'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
+// Solo se manda a servicios de push conocidos (nunca a una dirección cualquiera).
+const PUSH_CONOCIDO = /^https:\/\/([a-z0-9-]+\.)*(fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)\//
+
 export type Contenido = { titulo: string; cuerpo: string; url?: string; etiqueta?: string }
 
 export function pushListo() {
@@ -21,7 +24,7 @@ export async function enviarA(db: SupabaseClient, profileIds: string[], contenid
   const { data } = await db.from('push_suscripciones').select('endpoint, p256dh, auth').in('profile_id', ids)
   let enviadas = 0
   await Promise.all(
-    (data ?? []).map(async (s) => {
+    (data ?? []).filter((s) => PUSH_CONOCIDO.test(s.endpoint)).map(async (s) => {
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(contenido), { TTL: 60 * 60 * 24 })
         enviadas++

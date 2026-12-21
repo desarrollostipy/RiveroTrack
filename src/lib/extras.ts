@@ -1,5 +1,5 @@
 // Actividades extra (fuera del plan) y km totales de una sesión con calentamiento y afloje.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 
 export type Deporte = 'carrera' | 'natacion' | 'bicicleta' | 'gimnasio' | 'caminata' | 'yoga' | 'futbol' | 'padel' | 'otro'
@@ -43,14 +43,24 @@ export function textoDistancia(a: Pick<ActividadExtra, 'deporte' | 'distancia_km
 /** Actividades extra de un alumno entre dos fechas (incluidas). */
 export function useExtras(alumnoId: string, desde: string, hasta: string) {
   const [lista, setLista] = useState<ActividadExtra[]>([])
+  const pedido = useRef(0)
   const cargar = useCallback(async () => {
-    const { data } = await supabase.from('actividades_extra').select('*').eq('alumno_id', alumnoId).gte('fecha', desde).lte('fecha', hasta).order('created_at')
+    // Solo vale la respuesta del último pedido (al cambiar de semana rápido).
+    const n = ++pedido.current
+    const { data, error } = await supabase.from('actividades_extra').select('*').eq('alumno_id', alumnoId).gte('fecha', desde).lte('fecha', hasta).order('created_at')
+    if (n !== pedido.current || error) return
     setLista((data ?? []) as ActividadExtra[])
   }, [alumnoId, desde, hasta])
   useEffect(() => {
     cargar()
   }, [cargar])
   return { extras: lista, recargarExtras: cargar }
+}
+
+/** Carreras cargadas como actividad extra (suman km a la semana). Sin conexión, lista vacía. */
+export async function cargarCarrerasExtra(desde: string, hasta: string): Promise<ActividadExtra[]> {
+  const { data } = await supabase.from('actividades_extra').select('id, alumno_id, fecha, deporte, distancia_km').eq('deporte', 'carrera').gte('fecha', desde).lte('fecha', hasta)
+  return (data ?? []) as ActividadExtra[]
 }
 
 /** Km corridos en una sesión: parte principal + calentamiento + afloje + recuperaciones trotadas. */

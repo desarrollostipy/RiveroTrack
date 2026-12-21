@@ -19,19 +19,32 @@ export default function Mensajes() {
   const [ultimos, setUltimos] = useState<Record<string, Mensaje>>({})
   const [buscar, setBuscar] = useState('')
 
+  // Alumnos y fotos: una sola vez.
   useEffect(() => {
     Promise.all([
       supabase.from('alumnos').select('id, nombre, profile_id').eq('activo', true).order('nombre'),
-      supabase.from('profiles').select('*').eq('rol', 'alumno'),
-      supabase.from('mensajes').select('*').order('created_at', { ascending: false }).limit(1000),
-    ]).then(([a, p, m]) => {
+      supabase.from('profiles').select('id, nombre, avatar_url, rol').eq('rol', 'alumno'),
+    ]).then(([a, p]) => {
       setAlumnos((a.data ?? []) as Fila[])
       setPerfiles(Object.fromEntries(((p.data ?? []) as Perfil[]).map((x) => [x.id, x])))
-      const u: Record<string, Mensaje> = {}
-      for (const x of (m.data ?? []) as Mensaje[]) u[x.alumno_id] ??= x
-      setUltimos(u)
     })
-  }, [porAlumno])
+  }, [])
+
+  // Último mensaje de cada chat: se actualiza solo cuando cambian los no leídos.
+  const clave = JSON.stringify(porAlumno)
+  useEffect(() => {
+    supabase
+      .from('mensajes')
+      .select('*')
+      .gte('created_at', new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString())
+      .order('created_at', { ascending: false })
+      .limit(400)
+      .then(({ data }) => {
+        const u: Record<string, Mensaje> = {}
+        for (const x of (data ?? []) as Mensaje[]) u[x.alumno_id] ??= x
+        setUltimos(u)
+      })
+  }, [clave])
 
   const filas = useMemo(() => {
     const lista = (alumnos ?? []).filter((a) => a.nombre.toLowerCase().includes(buscar.trim().toLowerCase()))
@@ -63,7 +76,7 @@ export default function Mensajes() {
                   </span>
                 </span>
                 {noLeidos > 0 && (
-                  <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-mal px-1.5 text-xs font-bold text-white">{noLeidos}</span>
+                  <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-mal px-1.5 text-xs font-bold text-sobre-mal">{noLeidos}</span>
                 )}
               </Link>
             </li>

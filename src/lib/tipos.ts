@@ -23,6 +23,7 @@ export type Alumno = {
   dia_vencimiento: number
   activo: boolean
   grupo_id?: string | null
+  en_ranking?: boolean // aparece en el ranking y el muro del equipo
   telefono?: string | null
   created_at: string
 }

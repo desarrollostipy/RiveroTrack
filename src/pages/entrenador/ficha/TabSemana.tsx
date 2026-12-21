@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { supabase } from '../../../lib/supabase'
 import { cargarSemanas, mensajeError } from '../../../lib/consultas'
@@ -23,10 +23,20 @@ export function TabSemana({ alumnoId, nombre }: { alumnoId: string; nombre: stri
   const { extras } = useExtras(alumnoId, lunes, sumarDias(lunes, 6))
   const competencias = useCompetenciasHechas(alumnoId, lunes, sumarDias(lunes, 6))
 
+  const pedido = useRef(0)
   const cargar = useCallback(async () => {
+    // Solo vale la respuesta del último pedido (al cambiar de semana rápido).
+    const n = ++pedido.current
+    try {
+      const [s] = await cargarSemanas({ alumnoId, desde: lunes, hasta: lunes })
+      if (n === pedido.current) setSemana(s ?? null)
+    } catch {
+      if (n === pedido.current) setSemana((x) => (x === undefined ? null : x))
+    }
+  }, [alumnoId, lunes])
+
+  useEffect(() => {
     setSemana(undefined)
-    const [s] = await cargarSemanas({ alumnoId, desde: lunes, hasta: lunes })
-    setSemana(s ?? null)
   }, [alumnoId, lunes])
 
   useEffect(() => {
@@ -48,7 +58,7 @@ export function TabSemana({ alumnoId, nombre }: { alumnoId: string; nombre: stri
     competencias,
     (semana?.sesiones ?? []).filter((s) => s.registro).map((s) => ({ fecha: s.fecha, distancia_km: s.registro!.distancia_km })),
   )
-  const base = semana ? resumenSemana(semana.sesiones) : null
+  const base = semana ? resumenSemana(semana.sesiones, extras) : null
   const r = base ? { ...base, kmReal: base.kmReal + kmComp } : null
 
   return (
@@ -74,7 +84,7 @@ export function TabSemana({ alumnoId, nombre }: { alumnoId: string; nombre: stri
 
       <Link
         to={`/alumnos/${alumnoId}/plan?semana=${lunes}`}
-        className="flex min-h-11 items-center justify-center rounded-xl bg-azul px-4 font-semibold text-white hover:bg-azul-hover"
+        className="flex min-h-11 items-center justify-center rounded-xl bg-azul px-4 font-semibold text-sobre-azul hover:bg-azul-hover"
       >
         {semana ? 'Editar plan' : 'Armar plan de esta semana'}
       </Link>
@@ -90,7 +100,7 @@ export function TabSemana({ alumnoId, nombre }: { alumnoId: string; nombre: stri
           hoy={hoy}
           accion={(s) =>
             s.registro && !s.evaluacion ? (
-              <Link to={`/evaluar/${s.id}`} className="flex min-h-11 items-center rounded-xl bg-azul px-4 text-sm font-semibold text-white">
+              <Link to={`/evaluar/${s.id}`} className="flex min-h-11 items-center rounded-xl bg-azul px-4 text-sm font-semibold text-sobre-azul">
                 Evaluar
               </Link>
             ) : s.evaluacion || (s.fecha < hoy && !s.registro) ? (

@@ -15,10 +15,12 @@ export default defineConfig({
         short_name: 'Rivero',
         description: 'Planes, sesiones y cuotas de Rivero Track & Field',
         lang: 'es-PY',
+        id: '/',
         start_url: '/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#F4F6FA',
+        // Igual al fondo del modo noche (el principal): al abrir no hay destello blanco.
+        background_color: '#060A17',
         theme_color: '#0B1B3A',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -31,6 +33,22 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
         // Recibir y mostrar notificaciones push.
         importScripts: ['/push-sw.js'],
+        // Los gráficos (y el Excel) pesan mucho y casi no se usan: no se bajan al instalar,
+        // se guardan la primera vez que se abren.
+        globIgnores: ['**/BarChart-*.js', '**/browser-*.js'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.origin === self.location.origin && /\/assets\/(BarChart|browser)-.*\.js$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'rivero-graficos', expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 60 } },
+          },
+          {
+            // Tipografías de Google: se guardan para que la app se vea bien sin internet.
+            urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',
+            handler: 'CacheFirst',
+            options: { cacheName: 'rivero-fuentes', expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+        ],
       },
     }),
   ],

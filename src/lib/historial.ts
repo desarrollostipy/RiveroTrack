@@ -121,7 +121,12 @@ export function calcularRecords(h: Historial): Record_[] {
   if (mejor > 0) r.push({ clave: 'racha', icono: '🔥', titulo: 'Mejor racha', valor: `${mejor} semana${mejor === 1 ? '' : 's'}`, detalle: 'Seguidas cumpliendo el plan', fecha: null, numero: mejor })
 
   for (const d of ['5K', '10K', '21K', '42K']) {
-    const m = min(h.marcas.filter((x) => x.distancia === d), (x) => x.tiempo_seg)
+    // Marcas cargadas a mano + resultados de carreras de esa distancia (±0,4 km).
+    const kmD = { '5K': 5, '10K': 10, '21K': 21.1, '42K': 42.2 }[d]!
+    const deCarreras = h.carreras
+      .filter((c) => c.resultado_tiempo_seg && c.distancia_km && Math.abs(Number(c.distancia_km) - kmD) < 0.4)
+      .map((c) => ({ distancia: d, tiempo_seg: c.resultado_tiempo_seg!, fecha: c.fecha, carrera: c.nombre }))
+    const m = min([...h.marcas.filter((x) => x.distancia === d), ...deCarreras], (x) => x.tiempo_seg)
     if (m) r.push({ clave: `marca-${d}`, icono: '🏅', titulo: `Marca ${d}`, valor: hms(m.tiempo_seg), detalle: m.carrera ?? 'Marca personal', fecha: m.fecha, numero: m.tiempo_seg })
   }
 

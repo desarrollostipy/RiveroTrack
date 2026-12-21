@@ -15,7 +15,8 @@ const LISTA = [
 
 function leerMarcas(id: string): string[] {
   try {
-    return JSON.parse(localStorage.getItem(`rivero-carrera-${id}`) ?? '[]')
+    const x: unknown = JSON.parse(localStorage.getItem(`rivero-carrera-${id}`) ?? '[]')
+    return Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string') : []
   } catch {
     return []
   }
@@ -106,7 +107,7 @@ export default function ModoCarrera() {
                 <ul className="flex flex-col gap-2">
                   {est.tramos.map((t, i) => (
                     <li key={i} className="flex items-center gap-3 rounded-full bg-fondo py-2 pl-2 pr-4">
-                      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-titulo font-extrabold text-white ${['bg-ok', 'bg-azul', 'bg-mal'][i]}`}>{i + 1}</span>
+                      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-titulo font-extrabold ${['bg-ok text-sobre-ok', 'bg-azul text-sobre-azul', 'bg-mal text-sobre-mal'][i]}`}>{i + 1}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold">
                           {t.nombre} · km {formatoKm(t.desde)}–{formatoKm(t.hasta)}
@@ -174,7 +175,7 @@ export default function ModoCarrera() {
             <ul className="flex flex-col gap-1">
               {g.items.map((it) => (
                 <li key={it}>
-                  <label className="flex min-h-10 items-center gap-3 rounded-xl px-2 hover:bg-fondo">
+                  <label className="flex min-h-11 items-center gap-3 rounded-xl px-2 hover:bg-fondo">
                     <input type="checkbox" className="h-5 w-5 accent-[var(--color-azul)]" checked={marcas.includes(it)} onChange={() => marcar(it)} />
                     <span className={marcas.includes(it) ? 'text-texto-2 line-through' : ''}>{it}</span>
                   </label>
