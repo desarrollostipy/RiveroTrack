@@ -33,7 +33,7 @@ export const formatoRitmo = (seg: number) => {
 }
 
 export const formatoRango = (min: number | null, max: number | null) => {
-  if (min && max) return `${formatoRitmo(min)}–${formatoRitmo(max)}`
+  if (min && max && min !== max) return `${formatoRitmo(min)}–${formatoRitmo(max)}`
   if (min || max) return formatoRitmo((min ?? max)!)
   return ''
 }

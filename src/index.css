@@ -245,3 +245,10 @@ html > :not(head):not(body),
 iframe[title='Netlify'] {
   display: none !important;
 }
+
+/* Android: mientras se escribe, la barra de abajo se esconde para no tapar los campos. */
+@media (pointer: coarse) {
+  body:has(input:not([type='checkbox']):not([type='radio']):not([type='file']):focus, textarea:focus, select:focus) .barra-inferior {
+    display: none;
+  }
+}

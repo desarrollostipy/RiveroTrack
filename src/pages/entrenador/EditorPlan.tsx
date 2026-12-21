@@ -97,7 +97,15 @@ const aFila = (b: Borrador, planId: string) => {
   if (fcMin && fcMax && fcMin > fcMax) [fcMin, fcMax] = [fcMax, fcMin]
   const fcValida = (n: number | null) => (n && n >= 60 && n <= 230 ? Math.round(n) : null)
   const descanso = b.tipo === 'descanso'
-  const conReps = !descanso && esIntervalos(b.tipo)
+  // Rodaje: solo km y un ritmo promedio (sin duración, pulso, detalle ni fartlek).
+  const rodaje = b.tipo === 'rodaje'
+  if (rodaje) {
+    const p = min && max ? Math.round((min + max) / 2) : (min ?? max)
+    min = p
+    max = p
+  }
+  const kmRod = rodaje ? leerNumero(b.distancia) : null
+  const conReps = !descanso && !rodaje && esIntervalos(b.tipo)
   const reps = conReps ? leerNumero(b.reps) : null
   const repM = conReps ? leerNumero(b.repM) : null
   let repMin = conReps ? leerDuracion(b.repMin) : null
@@ -110,21 +118,25 @@ const aFila = (b: Borrador, planId: string) => {
     max = repMax ? ritmoDeVuelta(repMax, r.rep_m) : null
   }
   // Fartlek: el resumen, la duración, la distancia y el detalle se completan solos si quedan vacíos.
-  const fk = !descanso && b.fartlek ? deTexto(b.fartlek) : null
+  const fk = !descanso && !rodaje && b.fartlek ? deTexto(b.fartlek) : null
   return {
     ...(b.id ? { id: b.id } : {}),
     plan_id: planId,
     fecha: b.fecha,
     turno: b.turno,
     tipo: b.tipo,
-    resumen: b.resumen.trim() || (r ? `${r.reps}×${r.rep_m}` : fk ? `Fartlek ${fk.total_min}′` : null),
+    resumen: rodaje
+      ? kmRod
+        ? `${formatoKm(kmRod)} km${min ? ` a ${formatoRitmo(min)}` : ''}`
+        : null
+      : b.resumen.trim() || (r ? `${r.reps}×${r.rep_m}` : fk ? `Fartlek ${fk.total_min}′` : null),
     distancia_km: descanso ? null : (leerNumero(b.distancia) ?? (r ? kmReps(r.reps, r.rep_m) : fk ? kmFartlek(fk) : null)),
-    duracion_min: descanso ? null : (leerNumero(b.duracion) ?? fk?.total_min ?? null),
+    duracion_min: descanso || rodaje ? null : (leerNumero(b.duracion) ?? fk?.total_min ?? null),
     ritmo_min_seg: descanso ? null : min,
     ritmo_max_seg: descanso ? null : max,
-    fc_obj_min: descanso ? null : fcValida(fcMin),
-    fc_obj_max: descanso ? null : fcValida(fcMax),
-    estructura: descanso ? null : b.estructura.trim() || (r ? textoReps(r) : fk ? textoFartlek(fk) : null),
+    fc_obj_min: descanso || rodaje ? null : fcValida(fcMin),
+    fc_obj_max: descanso || rodaje ? null : fcValida(fcMax),
+    estructura: descanso || rodaje ? null : b.estructura.trim() || (r ? textoReps(r) : fk ? textoFartlek(fk) : null),
     notas: b.notas.trim() || null,
     reps: r?.reps ?? null,
     rep_m: r?.rep_m ?? null,
@@ -574,7 +586,8 @@ export default function EditorPlan() {
                             onNueva={(nombre, km) => nuevaCarrera(b, nombre, km)}
                           />
                         )}
-                        {b.tipo !== 'descanso' && (
+                        {b.tipo === 'rodaje' && <CamposRodaje b={b} cambiar={(c) => cambiar(b.clave, c)} />}
+                        {b.tipo !== 'descanso' && b.tipo !== 'rodaje' && (
                           <>
                             <Campo
                               id={`res-${b.clave}`}
@@ -583,6 +596,12 @@ export default function EditorPlan() {
                               value={b.resumen}
                               onChange={(e) => cambiar(b.clave, { resumen: e.target.value })}
                             />
+                            {b.tipo === 'especifico' ? (
+                              <p className="rounded-xl bg-azul/10 px-3 py-2 text-sm">
+                                🎯 Entrenamiento específico: el alumno ve <b>"Consultá con tu entrenador"</b>. Si querés, después completá el resumen o el detalle.
+                              </p>
+                            ) : (
+                              <>
                             {esIntervalos(b.tipo) && <BloqueReps b={b} cambiar={(c) => cambiar(b.clave, c)} />}
                             {!esCompeticion(b.tipo) &&
                               (b.fartlek ? (
@@ -661,6 +680,8 @@ export default function EditorPlan() {
                               </div>
                               <p className="mt-1 text-xs text-texto-2">Para un solo valor (ej: rodaje a 130), completá solo uno de los dos.</p>
                             </fieldset>
+                              </>
+                            )}
                             <AreaTexto
                               id={`est-${b.clave}`}
                               label="Detalle / estructura"
@@ -863,6 +884,33 @@ function BloqueCarrera({
 }
 
 // "520" → "5:20" mientras se tipea (teclado numérico del celular).
+/** Rodaje: solo kilómetros y un ritmo promedio. */
+function CamposRodaje({ b, cambiar }: { b: Borrador; cambiar: (c: Partial<Borrador>) => void }) {
+  // Si venía con un rango (de antes), se muestra el promedio.
+  const a = leerRitmo(b.ritmoMin)
+  const z = leerRitmo(b.ritmoMax)
+  const valor = a && z && a !== z ? formatoRitmo(Math.round((a + z) / 2)) : b.ritmoMin || b.ritmoMax
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="grid grid-cols-2 gap-3">
+        <Campo id={`km-${b.clave}`} label="Kilómetros" placeholder="10" inputMode="decimal" value={b.distancia} onChange={(e) => cambiar({ distancia: e.target.value })} />
+        <Campo
+          id={`ritmo-${b.clave}`}
+          label="Ritmo promedio (min/km)"
+          placeholder="5:45"
+          inputMode="numeric"
+          value={valor}
+          onChange={(e) => {
+            const v = formatearRitmoTipeo(e.target.value)
+            cambiar({ ritmoMin: v, ritmoMax: v })
+          }}
+        />
+      </div>
+      <p className="text-xs text-texto-2">El alumno va a cargar solo los km y su ritmo promedio.</p>
+    </div>
+  )
+}
+
 function formatearRitmoTipeo(v: string) {
   const d = v.replace(/\D/g, '').slice(0, 4)
   if (d.length <= 2) return d

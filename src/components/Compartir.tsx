@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { compartirImagen, ESTILOS, FORMATOS, tarjetaCarrera, tarjetaSesion, type Dato, type Diseno, type Estilo, type Formato } from '../lib/tarjetas'
+import { compartirImagen, descargarImagen, ESTILOS, FORMATOS, tarjetaCarrera, tarjetaSesion, type Dato, type Diseno, type Estilo, type Formato } from '../lib/tarjetas'
 import { DIAS, diaSemana } from '../lib/fechas'
 import { formatoDuracion, formatoFecha, formatoKm, formatoRitmo } from '../lib/formato'
 import type { Competencia, SesionReg } from '../lib/tipos'
@@ -184,6 +184,12 @@ export function BotonCompartir({
     if (r === 'descargada') setAviso('Imagen descargada: la encontrás en tus descargas o en la galería.')
   }
 
+  function descargar() {
+    if (!blob) return
+    descargarImagen(blob, nombreArchivo)
+    setAviso('✓ Imagen guardada: la encontrás en Descargas o en tu Galería (carpeta Download).')
+  }
+
   function cerrar() {
     setAbierta(false)
     setBlob(null)
@@ -201,7 +207,7 @@ export function BotonCompartir({
       <Boton variante={variante} onClick={() => setAbierta(true)} disabled={abierta && generando} className={className}>
         {etiqueta}
       </Boton>
-      <Hoja titulo="Compartir" abierta={abierta} onCerrar={cerrar}>
+      <Hoja titulo="Compartir o descargar" abierta={abierta} onCerrar={cerrar}>
         <Pestanas valor={formato} onChange={elegirFormato} opciones={FORMATOS} />
         {permitirFoto && (
           <div className="flex gap-2">
@@ -247,9 +253,15 @@ export function BotonCompartir({
         {estilo === 'transparente' && !foto && (
           <p className="text-center text-xs text-texto-2">Ideal para pegarla encima de una foto en tus historias de Instagram.</p>
         )}
-        <Boton onClick={compartir} disabled={!blob || generando}>
-          📤 Compartir en WhatsApp, Instagram…
-        </Boton>
+        <div className="grid grid-cols-2 gap-2">
+          <Boton onClick={descargar} disabled={!blob || generando}>
+            ⬇️ Descargar
+          </Boton>
+          <Boton variante="borde" onClick={compartir} disabled={!blob || generando}>
+            📤 Compartir
+          </Boton>
+        </div>
+        <p className="-mt-1 text-center text-xs text-texto-2">Descargar la guarda en tu celular. Compartir la manda directo a WhatsApp, Instagram…</p>
         <MensajeOk>{aviso}</MensajeOk>
         <p className="text-center text-xs text-texto-2">Usá #RiveroTrack al publicar 💙</p>
       </Hoja>

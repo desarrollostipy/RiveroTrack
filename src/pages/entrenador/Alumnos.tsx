@@ -324,9 +324,39 @@ export default function Alumnos() {
 
           {alumnos.length > 0 && <LeyendaCuadritos />}
           <Link to="/competencias" className="flex min-h-11 items-center justify-center rounded-xl border border-borde bg-superficie font-semibold text-azul">🏁 Ver todas las competencias</Link>
+          <DadosDeBaja />
           <DatosPrueba hayAlumnos={alumnos.length > 0} onCambio={cargar} />
         </>
       )}
     </Pantalla>
+  )
+}
+
+/** Alumnos dados de baja: no aparecen en ningún lado, pero se pueden volver a activar desde su ficha. */
+function DadosDeBaja() {
+  const [lista, setLista] = useState<{ id: string; nombre: string }[]>([])
+  useEffect(() => {
+    supabase
+      .from('alumnos')
+      .select('id, nombre')
+      .eq('activo', false)
+      .order('nombre')
+      .then(({ data }) => setLista((data ?? []) as { id: string; nombre: string }[]))
+  }, [])
+  if (!lista.length) return null
+  return (
+    <details className="rounded-2xl border border-borde bg-superficie p-3">
+      <summary className="min-h-11 cursor-pointer content-center font-semibold">⏸️ Dados de baja ({lista.length})</summary>
+      <p className="mb-2 text-sm text-texto-2">Para volver a activar a alguien, abrí su ficha y tocá "Volver a activar".</p>
+      <ul className="flex flex-col divide-y divide-borde">
+        {lista.map((a) => (
+          <li key={a.id}>
+            <Link to={`/alumnos/${a.id}`} className="flex min-h-11 items-center justify-between text-texto-2 hover:text-tinta">
+              {a.nombre} <span aria-hidden="true">›</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }

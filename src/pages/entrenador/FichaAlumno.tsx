@@ -124,8 +124,42 @@ export default function FichaAlumno() {
       )}
 
       <Acceso alumno={alumno} onCambio={cargar} />
+      <DarDeBaja alumno={alumno} onCambio={cargar} />
       <p className="text-center text-xs text-texto-2">Alta: {fechaLarga(fechaPY(alumno.created_at))}</p>
     </Pantalla>
+  )
+}
+
+/** Baja: el alumno deja de aparecer en listas, planes, ranking y muro. Se puede volver a activar; no se borra nada. */
+function DarDeBaja({ alumno, onCambio }: { alumno: Alumno; onCambio: () => void }) {
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+  const nombre = alumno.nombre.split(' ')[0]
+  async function cambiar() {
+    const ok = alumno.activo
+      ? confirm(`¿Dar de baja a ${alumno.nombre}?\n\nDeja de aparecer en Alumnos, planes, ranking y muro, y no ve más los datos del equipo. Su historial y pagos quedan guardados y lo podés volver a activar cuando quieras.`)
+      : confirm(`¿Volver a activar a ${alumno.nombre}?`)
+    if (!ok) return
+    setGuardando(true)
+    setError('')
+    const { error } = await supabase.from('alumnos').update({ activo: !alumno.activo }).eq('id', alumno.id)
+    setGuardando(false)
+    if (error) return setError(mensajeError(error))
+    onCambio()
+  }
+  return (
+    <Tarjeta className={`flex flex-col gap-2 ${alumno.activo ? '' : 'border-2 border-mal/40'}`}>
+      <p className="font-semibold">{alumno.activo ? '🚪 Dar de baja' : '⏸️ Alumno dado de baja'}</p>
+      <p className="text-sm text-texto-2">
+        {alumno.activo
+          ? `Si ${nombre} dejó de entrenar, dalo de baja: no aparece más, pero no se borra nada.`
+          : `${nombre} no aparece en las listas. Su historial sigue guardado.`}
+      </p>
+      <MensajeError>{error}</MensajeError>
+      <Boton variante={alumno.activo ? 'peligro' : 'primario'} disabled={guardando} onClick={cambiar}>
+        {guardando ? 'Guardando…' : alumno.activo ? `Dar de baja a ${nombre}` : `Volver a activar a ${nombre}`}
+      </Boton>
+    </Tarjeta>
   )
 }
 

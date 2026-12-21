@@ -103,7 +103,7 @@ export function colorTipo(t: TipoSesion): string {
 }
 
 /** Los únicos tipos que se ofrecen al planificar (los demás siguen viéndose en sesiones viejas). */
-export const TIPOS_ELEGIBLES = ['pista', 'rodaje', 'competencia', 'descanso']
+export const TIPOS_ELEGIBLES = ['pista', 'rodaje', 'especifico', 'competencia', 'descanso']
 /** Día de carrera: queda vinculado a una competencia del alumno. */
 export const esCompeticion = (codigo: string) => /compet|carrera/i.test(codigo)
 

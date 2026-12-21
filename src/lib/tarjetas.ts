@@ -43,14 +43,15 @@ const TITULO = (peso: number, px: number) => `${peso} ${px}px Archivo, ${EMOJI},
 const TEXTO = (peso: number, px: number) => `${peso} ${px}px "IBM Plex Sans", ${EMOJI}, sans-serif`
 const MONO = (peso: number, px: number) => `${peso} ${px}px "IBM Plex Mono", ${EMOJI}, monospace`
 
-type Paleta = { texto: string; suave: string; acento: string; acentoSuave: string; panel: string; logo: string; sombra: boolean }
+// sobreAcento: color del texto encima de un recuadro del color de acento.
+type Paleta = { texto: string; suave: string; acento: string; acentoSuave: string; panel: string; logo: string; sombra: boolean; sobreAcento: string }
 const VOLT = '#C8FF3D'
 const PALETAS: Record<Estilo, Paleta> = {
-  noche: { texto: '#FFFFFF', suave: 'rgba(255,255,255,0.72)', acento: VOLT, acentoSuave: 'rgba(200,255,61,0.4)', panel: 'rgba(255,255,255,0.07)', logo: '/logo-rivero-oscuro.png', sombra: false },
-  fuego: { texto: '#FFFFFF', suave: 'rgba(255,255,255,0.86)', acento: '#FFE08A', acentoSuave: 'rgba(255,224,138,0.45)', panel: 'rgba(30,0,40,0.22)', logo: '/logo-rivero-oscuro.png', sombra: false },
-  azul: { texto: '#FFFFFF', suave: 'rgba(255,255,255,0.72)', acento: CELESTE, acentoSuave: 'rgba(126,166,255,0.42)', panel: 'rgba(255,255,255,0.08)', logo: '/logo-rivero-oscuro.png', sombra: false },
-  blanco: { texto: MARINO, suave: '#5A6784', acento: AZUL, acentoSuave: 'rgba(20,70,184,0.25)', panel: 'rgba(20,70,184,0.07)', logo: '/logo-rivero.png', sombra: false },
-  transparente: { texto: '#FFFFFF', suave: 'rgba(255,255,255,0.92)', acento: '#FFFFFF', acentoSuave: 'rgba(255,255,255,0.4)', panel: 'rgba(11,27,58,0.42)', logo: '/logo-rivero-oscuro.png', sombra: true },
+  noche: { texto: '#FFFFFF', suave: 'rgba(255,255,255,0.72)', acento: VOLT, acentoSuave: 'rgba(200,255,61,0.4)', panel: 'rgba(255,255,255,0.07)', logo: '/logo-rivero-oscuro.png', sombra: false, sobreAcento: '#060A17' },
+  fuego: { texto: '#FFFFFF', suave: 'rgba(255,255,255,0.86)', acento: '#FFE08A', acentoSuave: 'rgba(255,224,138,0.45)', panel: 'rgba(30,0,40,0.22)', logo: '/logo-rivero-oscuro.png', sombra: false, sobreAcento: '#3A0A2E' },
+  azul: { texto: '#FFFFFF', suave: 'rgba(255,255,255,0.72)', acento: CELESTE, acentoSuave: 'rgba(126,166,255,0.42)', panel: 'rgba(255,255,255,0.08)', logo: '/logo-rivero-oscuro.png', sombra: false, sobreAcento: MARINO },
+  blanco: { texto: MARINO, suave: '#5A6784', acento: AZUL, acentoSuave: 'rgba(20,70,184,0.25)', panel: 'rgba(20,70,184,0.07)', logo: '/logo-rivero.png', sombra: false, sobreAcento: '#FFFFFF' },
+  transparente: { texto: '#FFFFFF', suave: 'rgba(255,255,255,0.92)', acento: '#FFFFFF', acentoSuave: 'rgba(255,255,255,0.4)', panel: 'rgba(11,27,58,0.42)', logo: '/logo-rivero-oscuro.png', sombra: true, sobreAcento: MARINO },
 }
 
 const logos = new Map<string, Promise<HTMLImageElement | null>>()
@@ -220,17 +221,33 @@ function panel(g: CanvasRenderingContext2D, p: Paleta, x: number, y: number, w: 
   g.fill()
 }
 
+/** Etiqueta redondeada (fecha, tipo, nombre). Devuelve su ancho. */
+function chip(g: CanvasRenderingContext2D, t: string, x: number, y: number, fuente: string, fondo: string, color: string, alinear: 'left' | 'right' = 'left', alto = 60) {
+  g.font = fuente
+  const w = g.measureText(t).width + alto * 0.8
+  const x0 = alinear === 'right' ? x - w : x
+  g.fillStyle = fondo
+  redondeado(g, x0, y, w, alto, alto / 2)
+  g.fill()
+  g.textBaseline = 'middle'
+  txt(g, t, x0 + w / 2, y + alto / 2 + 2, fuente, color, 'center')
+  g.textBaseline = 'alphabetic'
+  return w
+}
+
 function encabezado(g: CanvasRenderingContext2D, p: Paleta, derecha: string) {
-  txt(g, derecha, ANCHO - M, 108, TEXTO(500, 32), p.acento, 'right')
+  chip(g, ajustar(g, derecha, 520, TEXTO(600, 30)), ANCHO - M, 70, TEXTO(600, 30), p.panel, p.texto, 'right')
 }
 
 function pie(g: CanvasRenderingContext2D, p: Paleta, nombre: string) {
-  g.fillStyle = p.suave
-  g.globalAlpha = 0.35
-  g.fillRect(M, ALTO - 130, ANCHO - 2 * M, 2)
-  g.globalAlpha = 1
-  txt(g, 'RIVERO TRACK & FIELD', M, ALTO - 66, TITULO(700, 34), p.texto)
-  txt(g, ajustar(g, nombre, 420, TEXTO(500, 30)), ANCHO - M, ALTO - 66, TEXTO(500, 30), p.acento, 'right')
+  // Marca a la izquierda (con la barrita de color) y el nombre del atleta resaltado a la derecha.
+  g.fillStyle = p.acento
+  redondeado(g, M, ALTO - 120, 10, 80, 5)
+  g.fill()
+  txt(g, 'RIVERO TRACK & FIELD', M + 30, ALTO - 84, TITULO(800, 32), p.texto)
+  txt(g, '#RiveroTrack', M + 30, ALTO - 46, TEXTO(500, 26), p.suave)
+  const fuente = TITULO(700, 30)
+  chip(g, ajustar(g, nombre, 380, fuente), ANCHO - M, ALTO - 112, fuente, p.acento, p.sobreAcento, 'right', 64)
 }
 
 const ICONO_DATO: Record<string, string> = { Tiempo: '⏱️', Ritmo: '⚡', 'Pulso prom.': '❤️', Desnivel: '⛰️', Sesiones: '🏃', 'Km totales': '📏', Logros: '🏅', 'Total corrido': '📏', Repeticiones: '🔁', 'Vuelta prom.': '⏱️' }
@@ -395,22 +412,58 @@ export async function tarjetaSesion(o: {
 }) {
   const { c, g, p } = await lienzo(o.estilo)
   encabezado(g, p, o.fecha)
-  txt(g, o.tipo.toUpperCase(), M, 290, TITULO(700, 38), p.acento)
-  const tit = caber(g, o.titulo, ANCHO - 2 * M, (n) => TITULO(700, n), 52, 34)
-  txt(g, tit.texto, M, 352, tit.fuente, p.texto)
-  txt(g, o.numero, M - 8, 568, TITULO(800, 220), p.texto)
-  const w = g.measureText(o.numero).width
-  txt(g, o.unidad, M + w + 12, 568, TITULO(700, 70), p.acento)
-  const fin = datosPildoras(g, p, o.datos, 612)
+  chip(g, ajustar(g, o.tipo.toUpperCase(), 600, TITULO(700, 28)), M, 258, TITULO(700, 28), p.acento, p.sobreAcento, 'left', 54)
+  const tit = caber(g, o.titulo, ANCHO - 2 * M, (n) => TITULO(700, n), 56, 34)
+  txt(g, tit.texto, M, 380, tit.fuente, p.texto)
+  // El número grande (km) con su unidad.
+  const num = caber(g, o.numero, ANCHO - 2 * M - 170, (n) => TITULO(800, n), 240, 140)
+  txt(g, num.texto, M - 8, 610, num.fuente, p.texto)
+  const w = g.measureText(num.texto).width
+  txt(g, o.unidad, M + w + 14, 610, TITULO(700, 76), p.acento)
 
+  // Franja con lo principal: tiempo, ritmo y pulso, en columnas.
+  const CLAVES = ['Tiempo', 'Ritmo', 'Pulso prom.']
+  const principales = CLAVES.map((k) => o.datos.find((d) => d.etiqueta === k)).filter(Boolean) as Dato[]
+  const resto = o.datos.filter((d) => !CLAVES.includes(d.etiqueta))
+  let fin = 650
+  if (principales.length) {
+    const alto = 170
+    panel(g, p, M, fin, ANCHO - 2 * M, alto, 32)
+    const col = (ANCHO - 2 * M) / principales.length
+    principales.forEach((d, i) => {
+      const cx = M + col * i + col / 2
+      if (i) {
+        g.fillStyle = p.suave
+        g.globalAlpha = 0.25
+        g.fillRect(M + col * i, fin + 34, 2, alto - 68)
+        g.globalAlpha = 1
+      }
+      txt(g, `${ICONO_DATO[d.etiqueta] ?? ''} ${d.etiqueta.toUpperCase()}`, cx, fin + 58, TEXTO(600, 24), p.suave, 'center')
+      const v = caber(g, d.valor, col - 36, (n) => MONO(700, n), 58, 30)
+      txt(g, v.texto, cx, fin + 130, v.fuente, p.texto, 'center')
+    })
+    fin += alto + 24
+  }
+  // Si no entra el gráfico, primero se sacan los recuadros chicos (sensación, total…).
   const parciales = (o.parciales ?? []).filter((x) => x > 0)
-  const y = Math.max(fin + 16, 880)
-  if (parciales.length >= 2) {
-    tituloGrafico(g, p, 'Ritmo por km · más arriba = más rápido', y)
-    graficoRitmo(g, p, parciales, y, ALTO - 150 - y)
-  } else if (o.plan && o.plan.valor > 0) {
-    tituloGrafico(g, p, 'Plan vs. hecho', y)
-    graficoPlan(g, p, o.plan.valor, o.plan.hecho, o.plan.unidad, y)
+  const pideGrafico = parciales.length >= 2 || !!(o.plan && o.plan.valor > 0)
+  const filasResto = Math.ceil(Math.min(resto.length, 4) / 2)
+  const sinLugar = pideGrafico && ALTO - 160 - (fin + filasResto * 120 + 56) < 220 && ALTO - 160 - (fin + 56) >= 220
+  if (resto.length && !sinLugar) fin = datosPildoras(g, p, resto.slice(0, 4), fin)
+
+  // Gráfico dentro de un recuadro, solo si hay lugar.
+  const y = fin + 56
+  const lugar = ALTO - 160 - y
+  const hayGrafico = parciales.length >= 2 ? lugar >= 220 : !!(o.plan && o.plan.valor > 0) && lugar >= 250
+  if (hayGrafico) {
+    panel(g, p, M - 24, y - 52, ANCHO - 2 * M + 48, lugar + 52, 32)
+    if (parciales.length >= 2) {
+      tituloGrafico(g, p, 'Ritmo por km · más arriba = más rápido', y)
+      graficoRitmo(g, p, parciales, y, lugar)
+    } else if (o.plan) {
+      tituloGrafico(g, p, 'Plan vs. hecho', y)
+      graficoPlan(g, p, o.plan.valor, o.plan.hecho, o.plan.unidad, y)
+    }
   }
   pie(g, p, o.nombre)
   return aBlob(c)
@@ -594,6 +647,20 @@ export async function tarjetaCarrera(o: {
   return aBlob(c)
 }
 
+/** Guarda el PNG en el celular (Descargas / Galería en Android). */
+export function descargarImagen(blob: Blob, nombreArchivo: string) {
+  const nombre = /\.png$/i.test(nombreArchivo) ? nombreArchivo : `${nombreArchivo}.png`
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nombre
+  a.rel = 'noopener'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
+}
+
 /** Compartir (WhatsApp, Instagram…) o, si el celular no puede, descargar el PNG. */
 export async function compartirImagen(blob: Blob, nombreArchivo: string, texto: string) {
   const archivo = new File([blob], nombreArchivo, { type: 'image/png' })
@@ -606,13 +673,6 @@ export async function compartirImagen(blob: Blob, nombreArchivo: string, texto: 
       if ((e as Error).name === 'AbortError') return 'cancelada'
     }
   }
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nombreArchivo
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 3000)
+  descargarImagen(blob, nombreArchivo)
   return 'descargada'
 }

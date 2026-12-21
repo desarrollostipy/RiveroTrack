@@ -47,7 +47,7 @@ export function ConPestanas({ pestanas, central }: { pestanas: Pestana[]; centra
       </Suspense>
       <nav
         aria-label="Navegación principal"
-        className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
+        className="barra-inferior fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
       >
         <ul className="mx-auto flex max-w-xl items-center rounded-[1.75rem] border border-borde bg-superficie/85 px-1.5 py-1 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.55)] backdrop-blur-xl">
           {pestanas.slice(0, central ? mitad : pestanas.length).map(item)}

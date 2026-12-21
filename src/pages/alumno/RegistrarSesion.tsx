@@ -9,7 +9,7 @@ import { esCompeticion, mensajeError } from '../../lib/consultas'
 import { ciclosFartlek, leerCiclos, leerFartlek, resumenCiclos } from '../../lib/fartlek'
 import { armarCiclos, ciclosATexto, fartlekDeCiclos, RegistroCiclos, textoACiclos, type CicloTexto } from '../../components/Fartlek'
 import { DIAS, diaSemana } from '../../lib/fechas'
-import { formatoDuracion, formatoFecha, formatoKm, formatoRitmo, leerDuracion, leerNumero } from '../../lib/formato'
+import { formatoDuracion, formatoFecha, formatoKm, formatoRitmo, leerDuracion, leerNumero, leerRitmo } from '../../lib/formato'
 import type { Molestia, SesionPlan, SesionReg, Split } from '../../lib/tipos'
 import { Pantalla } from '../../components/Pantalla'
 import { BotonCompartir, imagenDeSesion } from '../../components/Compartir'
@@ -56,6 +56,8 @@ export default function RegistrarSesion() {
   const [intento, setIntento] = useState(0)
   const [existente, setExistente] = useState<SesionReg | null>(null)
   const [modo, setModo] = useState<'garmin' | 'manual'>('garmin')
+  // Rodaje: el alumno carga solo km y ritmo promedio (el tiempo sale solo).
+  const [ritmoRod, setRitmoRod] = useState('')
 
   // Formulario
   const [distancia, setDistancia] = useState('')
@@ -284,6 +286,15 @@ export default function RegistrarSesion() {
   const esPista = !!sesion && (esIntervalos(sesion.tipo) || conReps || vueltaPorVuelta)
   const seg = leerDuracion(tiempo)
   const ritmo = km && seg ? Math.round(seg / km) : null
+  const esRodaje = sesion?.tipo === 'rodaje'
+  // Rodaje: con km y ritmo promedio se calcula el tiempo.
+  function cambiarRodaje(kmTexto: string, ritmoTexto: string) {
+    setDistancia(kmTexto)
+    setRitmoRod(ritmoTexto)
+    const k = leerNumero(kmTexto)
+    const r = leerRitmo(ritmoTexto)
+    setTiempo(k && r ? formatoDuracion(Math.round(k * r)) : '')
+  }
   const estimadas =
     cuerpo && km && seg
       ? kcalSesion(
@@ -312,8 +323,8 @@ export default function RegistrarSesion() {
   async function guardar() {
     setError('')
     if (!km || km <= 0) return setError('Ingresá la distancia.')
-    if (!seg || seg <= 0) return setError('Ingresá el tiempo, por ejemplo 52:30 o 1:05:10.')
-    if (!sensacion) return setError('Elegí cómo te sentiste.')
+    if (!seg || seg <= 0) return setError(esRodaje ? 'Ingresá el ritmo promedio, por ejemplo 5:45.' : 'Ingresá el tiempo, por ejemplo 52:30 o 1:05:10.')
+    if (!sensacion && !esRodaje) return setError('Elegí cómo te sentiste.')
     if (conReps && repsHechas.trim() && leerNumero(repsHechas) === null) return setError('Escribí cuántas repeticiones hiciste.')
     if (fkActivo && ciclos.length && !textoACiclos(ciclos).length)
       return setError('Completá el tiempo de carrera de cada repetición del fartlek (o tocá "No usar fartlek").')
@@ -512,7 +523,7 @@ export default function RegistrarSesion() {
         </div>
       )}
 
-      {!sinReloj && (
+      {!sinReloj && !esRodaje && (
         <Pestanas
           valor={modo}
           onChange={setModo}
@@ -523,7 +534,7 @@ export default function RegistrarSesion() {
         />
       )}
 
-      {modo === 'garmin' && !sinReloj && (
+      {modo === 'garmin' && !sinReloj && !esRodaje && (
         <Tarjeta className="flex flex-col gap-3">
           <p className="text-sm text-texto-2">
             En la app <strong>Garmin Connect</strong>: abrí la actividad → <strong>Compartir</strong> → <strong>Copiar</strong>. Después pegalo acá.
@@ -576,6 +587,7 @@ export default function RegistrarSesion() {
         </div>
       ) : (
         !esPista &&
+        !esRodaje &&
         sesion.tipo !== 'descanso' &&
         !esCompeticion(sesion.tipo) && (
           <button
@@ -648,6 +660,28 @@ export default function RegistrarSesion() {
         </div>
       )}
 
+      {esRodaje ? (
+        <Tarjeta className="flex flex-col gap-3">
+          <p className="text-sm text-texto-2">Rodaje: cargá solo los km y tu ritmo promedio.</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Campo id="reg-km" label="Kilómetros" placeholder="10" inputMode="decimal" value={distancia} onChange={(e) => cambiarRodaje(e.target.value, ritmoRod || (ritmo ? formatoRitmo(ritmo) : ''))} />
+            <Campo
+              id="reg-ritmo"
+              label="Ritmo promedio (min/km)"
+              placeholder="5:45"
+              inputMode="numeric"
+              value={ritmoRod || (ritmo ? formatoRitmo(ritmo) : '')}
+              onChange={(e) => cambiarRodaje(distancia, formatearTiempoTipeo(e.target.value))}
+            />
+          </div>
+          {seg ? (
+            <p className="text-sm text-texto-2" aria-live="polite">
+              Tiempo total: <strong className="font-mono text-tinta">{formatoDuracion(seg)}</strong>
+            </p>
+          ) : null}
+        </Tarjeta>
+      ) : (
+        <>
       <div className="grid grid-cols-2 gap-3">
         <Campo id="reg-km" label={conReps ? 'Distancia de las repeticiones (km)' : 'Distancia principal (km)'} inputMode="decimal" value={distancia} onChange={(e) => setDistancia(e.target.value)} />
         <Campo id="reg-tiempo" label={conReps ? 'Tiempo sin recuperación' : 'Tiempo'} placeholder="52:30" value={tiempo} onChange={(e) => setTiempo(e.target.value)} />
@@ -715,6 +749,8 @@ export default function RegistrarSesion() {
           </p>
         )}
       </details>
+        </>
+      )}
 
       {esPista && totalKm > 0 && (
         <TotalDelDia
@@ -728,9 +764,9 @@ export default function RegistrarSesion() {
         />
       )}
 
-      <Opciones label="¿Cómo te sentiste?" valor={sensacion} onChange={setSensacion} opciones={SENSACIONES} />
+      <Opciones label={esRodaje ? '¿Cómo te sentiste? (opcional)' : '¿Cómo te sentiste?'} valor={sensacion} onChange={setSensacion} opciones={SENSACIONES} />
 
-      {enUso.length > 0 && (
+      {enUso.length > 0 && !esRodaje && (
         <Opciones
           label="👟 Zapatillas"
           valor={calzadoElegido ?? 'ninguna'}

@@ -82,9 +82,11 @@ export function ObjetivosSesion({ s, grande = false, sinNotas = false }: { s: Se
   const reps = textoReps(s)
   if (reps) items.push({ icono: '🔁', texto: reps, etiqueta: 'Repeticiones' })
   if (s.distancia_km) items.push({ icono: '📏', texto: `${formatoKm(s.distancia_km)} km`, etiqueta: 'Distancia' })
-  if (s.duracion_min) items.push({ icono: '⏱', texto: `${s.duracion_min} min`, etiqueta: 'Duración' })
+  // Rodaje: solo km y ritmo promedio (la duración, solo si no hay km).
+  const rodaje = s.tipo === 'rodaje'
+  if (s.duracion_min && !(rodaje && s.distancia_km)) items.push({ icono: '⏱', texto: `${s.duracion_min} min`, etiqueta: 'Duración' })
   if (s.ritmo_min_seg || s.ritmo_max_seg) items.push({ icono: '⚡', texto: `${formatoRango(s.ritmo_min_seg, s.ritmo_max_seg)} /km`, etiqueta: 'Ritmo' })
-  if (s.fc_obj_min || s.fc_obj_max) {
+  if ((s.fc_obj_min || s.fc_obj_max) && !rodaje) {
     const rango = s.fc_obj_min && s.fc_obj_max && s.fc_obj_min !== s.fc_obj_max
     items.push({ icono: '❤', texto: `${rango ? '' : 'hasta '}${formatoPpm(s.fc_obj_min, s.fc_obj_max)}`, etiqueta: 'Pulso', clase: 'text-mal' })
   }
@@ -99,6 +101,9 @@ export function ObjetivosSesion({ s, grande = false, sinNotas = false }: { s: Se
             </li>
           ))}
         </ul>
+      )}
+      {s.tipo === 'especifico' && !s.estructura && (
+        <p className="rounded-xl bg-azul/10 px-3 py-2 text-sm font-semibold">🎯 Entrenamiento específico: consultá con tu entrenador qué vas a hacer.</p>
       )}
       {s.estructura && s.estructura !== reps && <p className={`${grande ? 'text-base' : 'text-sm'} text-tinta`}>{s.estructura}</p>}
       {s.notas && !sinNotas && <p className="rounded-xl bg-azul/5 px-3 py-2 text-sm">📝 {s.notas}</p>}

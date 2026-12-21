@@ -314,9 +314,20 @@ export function Hoja({ titulo, abierta, onCerrar, children }: { titulo: string; 
     }
     window.addEventListener('keydown', tecla)
     document.body.style.overflow = 'hidden'
+    // Android: el botón "atrás" del celular cierra el panel en vez de salir de la pantalla.
+    let porAtras = false
+    window.history.pushState({ ...(window.history.state ?? {}), hoja: true }, '')
+    const atras = () => {
+      porAtras = true
+      cerrar.current()
+    }
+    window.addEventListener('popstate', atras)
     return () => {
       window.removeEventListener('keydown', tecla)
+      window.removeEventListener('popstate', atras)
       document.body.style.overflow = ''
+      // Cerrado con ✕ o tocando afuera: se saca la entrada que agregamos (si seguimos en la misma pantalla).
+      if (!porAtras && window.history.state?.hoja) window.history.back()
       antes?.focus?.()
     }
   }, [abierta])
