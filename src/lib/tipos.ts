@@ -99,7 +99,8 @@ export type SesionReg = {
   calorias?: number | null
   sensacion: number | null
   comentario_alumno: string | null
-  datos_crudos?: { titulo?: string | null; desnivel_m?: number | null } | null
+  // ritmo_max_seg (el más rápido) y temperatura_c: los carga el alumno en los rodajes.
+  datos_crudos?: { titulo?: string | null; desnivel_m?: number | null; ritmo_max_seg?: number | null; temperatura_c?: number | null; sin_reloj?: boolean } | null
   created_at: string
 }
 

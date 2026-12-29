@@ -5,6 +5,7 @@ import { mensajeError } from '../../lib/consultas'
 import { DIAS, diaSemana, diasEntre, hoyPY } from '../../lib/fechas'
 import { formatoFecha, formatoGs } from '../../lib/formato'
 import type { CupoEvento, Evento } from '../../lib/comunidad'
+import { Icono } from '../Iconos'
 import { Boton, MensajeError, Tarjeta, Titulo } from '../ui'
 
 export function textoFechaEvento(e: Pick<Evento, 'fecha' | 'hora'>) {
@@ -54,9 +55,9 @@ export function EventosAlumno({ alumnoId }: { alumnoId: string }) {
 
   return (
     <Tarjeta>
-      <Titulo>📅 Eventos del grupo</Titulo>
+      <Titulo>Eventos del grupo</Titulo>
       <MensajeError>{error}</MensajeError>
-      <ul className="flex flex-col gap-2">
+      <ul className="grid items-start gap-2 md:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
         {eventos.map((e) => {
           const c = cupos[e.id]
           const anotados = c?.anotados ?? 0
@@ -64,7 +65,7 @@ export function EventosAlumno({ alumnoId }: { alumnoId: string }) {
           const cerrado = !!e.cierre && e.cierre < hoy
           const lleno = quedan === 0
           return (
-            <li key={e.id} className={`rounded-2xl border-2 p-3 ${c?.yo ? 'border-ok bg-ok/5' : 'border-borde'}`}>
+            <li key={e.id} className={`rounded-xl border p-3 ${c?.yo ? 'border-ok' : 'border-borde'}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold">{e.titulo}</p>
@@ -73,9 +74,9 @@ export function EventosAlumno({ alumnoId }: { alumnoId: string }) {
                     {e.lugar ? ` · ${e.lugar}` : ''}
                   </p>
                 </div>
-                <span className="shrink-0 rounded-xl bg-azul/10 px-2 py-1 text-center text-azul">
-                  <span className="block font-titulo text-lg font-extrabold leading-none">{diasEntre(hoy, e.fecha)}</span>
-                  <span className="text-[0.6rem] font-semibold">días</span>
+                <span className="shrink-0 rounded-lg bg-suave px-2.5 py-1 text-center text-azul">
+                  <span className="block font-titulo text-xl font-bold leading-none">{diasEntre(hoy, e.fecha)}</span>
+                  <span className="text-xs font-semibold">días</span>
                 </span>
               </div>
               {e.descripcion && <p className="mt-1 whitespace-pre-line text-sm">{e.descripcion}</p>}
@@ -88,7 +89,9 @@ export function EventosAlumno({ alumnoId }: { alumnoId: string }) {
               <div className="mt-2">
                 {c?.yo ? (
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-ok">✓ Estás anotado</span>
+                    <span className="flex items-center gap-1.5 font-semibold text-ok">
+                      <Icono n="ok" tam={20} /> Estás anotado
+                    </span>
                     <Boton variante="texto" disabled={trabajando === e.id} onClick={() => bajarme(e)}>
                       Darme de baja
                     </Boton>
@@ -97,7 +100,7 @@ export function EventosAlumno({ alumnoId }: { alumnoId: string }) {
                   <p className="text-sm font-semibold text-texto-2">Inscripciones cerradas</p>
                 ) : (
                   <Boton className="w-full" disabled={lleno || trabajando === e.id} onClick={() => anotarme(e)}>
-                    {lleno ? 'Sin lugares' : trabajando === e.id ? 'Anotando…' : '🙋 Anotarme'}
+                    {lleno ? 'Sin lugares' : trabajando === e.id ? 'Anotando…' : 'Anotarme'}
                   </Boton>
                 )}
               </div>

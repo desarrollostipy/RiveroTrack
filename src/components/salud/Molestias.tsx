@@ -7,9 +7,10 @@ import { formatoFecha } from '../../lib/formato'
 import { activa, textoMolestia, ZONAS, type Molestia, type ZonaCuerpo } from '../../lib/salud'
 import { Boton, Campo, MensajeError, Opciones, Tarjeta, Titulo, Vacio } from '../ui'
 import { MapaCuerpo } from './MapaCuerpo'
+import { Icono } from '../Iconos'
 
 function colorIntensidad(n: number) {
-  return n >= 7 ? 'bg-mal text-sobre-mal' : n >= 4 ? 'bg-parcial text-[#0B1B3A]' : 'bg-ok/15 text-ok'
+  return n >= 7 ? 'bg-mal/12 text-mal' : n >= 4 ? 'bg-parcial/20 text-parcial-tinta' : 'bg-ok/12 text-ok'
 }
 
 /**
@@ -67,13 +68,19 @@ export function Molestias({ alumnoId, puedeCargar = false }: { alumnoId: string;
   const pasadas = lista.filter((m) => !activa(m))
 
   return (
-    <Tarjeta>
-      <Titulo>🩹 Molestias</Titulo>
+    <Tarjeta className="@container">
+      <Titulo>
+        <span className="flex items-center gap-2">
+          <Icono n="alerta" className="text-azul" /> Molestias
+        </span>
+      </Titulo>
       {puedeCargar && <p className="-mt-1 mb-2 text-sm text-texto-2">Tocá en el dibujo dónde te duele.</p>}
+      <div className="grid items-start gap-x-5 @2xl:grid-cols-2">
+      <div className="min-w-0">
       <MapaCuerpo molestias={activas} elegida={elegida} onElegir={puedeCargar ? elegir : undefined} />
 
       {elegida && (
-        <div className="mt-3 flex flex-col gap-3 rounded-2xl border-2 border-azul/30 bg-azul/5 p-3">
+        <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-azul/40 bg-suave/50 p-3">
           <p className="font-semibold">{ZONAS[elegida.zona]}</p>
           <Opciones
             label="Lado"
@@ -89,7 +96,7 @@ export function Molestias({ alumnoId, puedeCargar = false }: { alumnoId: string;
           <div>
             <label htmlFor="intensidad" className="mb-1 flex justify-between text-sm font-semibold">
               <span>¿Cuánto te duele?</span>
-              <span className={`rounded-full px-2 ${colorIntensidad(intensidad)}`}>{intensidad}/10</span>
+              <span className={`rounded-md px-2 ${colorIntensidad(intensidad)}`}>{intensidad}/10</span>
             </label>
             <input id="intensidad" type="range" min={1} max={10} value={intensidad} onChange={(e) => setIntensidad(Number(e.target.value))} className="w-full accent-[var(--color-azul)]" />
             <div className="flex justify-between text-xs text-texto-2">
@@ -110,7 +117,9 @@ export function Molestias({ alumnoId, puedeCargar = false }: { alumnoId: string;
         </div>
       )}
 
-      <p className="mb-1.5 mt-3 text-sm font-semibold text-texto-2">Activas</p>
+      </div>
+      <div className="min-w-0">
+      <p className="mb-1.5 mt-3 text-sm font-semibold text-texto-2 @2xl:mt-0">Activas</p>
       {activas.length === 0 ? (
         <Vacio>Sin molestias activas 🙌</Vacio>
       ) : (
@@ -124,9 +133,9 @@ export function Molestias({ alumnoId, puedeCargar = false }: { alumnoId: string;
                 </p>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1">
-                <span className={`rounded-full px-2 py-0.5 text-sm font-bold ${colorIntensidad(m.intensidad)}`}>{m.intensidad}/10</span>
-                <button type="button" className="text-sm font-semibold text-azul" onClick={() => resolver(m)}>
-                  ✓ Ya pasó
+                <span className={`rounded-md px-2 py-0.5 text-sm font-semibold ${colorIntensidad(m.intensidad)}`}>{m.intensidad}/10</span>
+                <button type="button" className="flex min-h-11 items-center gap-1 text-sm font-semibold text-azul" onClick={() => resolver(m)}>
+                  <Icono n="ok" tam={16} /> Ya pasó
                 </button>
               </div>
             </li>
@@ -136,7 +145,7 @@ export function Molestias({ alumnoId, puedeCargar = false }: { alumnoId: string;
 
       {pasadas.length > 0 && (
         <>
-          <button type="button" className="mt-3 text-sm font-semibold text-azul" onClick={() => setVerTodas(!verTodas)}>
+          <button type="button" className="mt-3 min-h-11 text-sm font-semibold text-azul" onClick={() => setVerTodas(!verTodas)}>
             {verTodas ? 'Ocultar historial' : `Ver historial (${pasadas.length})`}
           </button>
           {verTodas && (
@@ -150,6 +159,8 @@ export function Molestias({ alumnoId, puedeCargar = false }: { alumnoId: string;
           )}
         </>
       )}
+      </div>
+      </div>
     </Tarjeta>
   )
 }

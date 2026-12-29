@@ -20,8 +20,8 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait',
         // Igual al fondo del modo noche (el principal): al abrir no hay destello blanco.
-        background_color: '#060A17',
-        theme_color: '#0B1B3A',
+        background_color: '#071A3D',
+        theme_color: '#071A3D',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },

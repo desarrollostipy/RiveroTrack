@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { aplausosNuevos, cargarMuro, type PublicacionMuro } from '../../lib/aplausos'
 import { hoyPY } from '../../lib/fechas'
+import { Icono } from '../Iconos'
 import { Avatar } from '../ui'
 
 /** Tarjeta de la pantalla Hoy: quién entrenó y si recibió aplausos nuevos. */
@@ -24,14 +25,19 @@ export function EquipoHoy() {
   const sinAplaudir = otros.filter((p) => !p.aplausos.some((a) => a.soy_yo)).length
 
   return (
-    <Link to="/equipo" className="flex flex-col gap-2 rounded-3xl border border-borde bg-superficie p-3 hover:border-azul/50">
-      <span className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-texto-2">
-        <span>👏 Muro del equipo</span>
-        <span className="normal-case tracking-normal text-azul">Ver ›</span>
+    <Link to="/equipo" className="flex min-w-0 flex-col gap-2 rounded-3xl border border-borde bg-superficie p-4 hover:border-azul">
+      <span className="flex items-center justify-between gap-2">
+        <span className="font-titulo text-[1.06rem] font-bold leading-tight">Muro del equipo</span>
+        <span className="flex items-center text-sm font-semibold text-azul">
+          Ver <Icono n="derecha" tam={18} />
+        </span>
       </span>
       {nuevos.length > 0 && (
-        <span className="rounded-2xl bg-volt px-3 py-2 text-sm font-bold text-[#0B1B3A]">
-          🎉 ¡Recibiste {nuevos.length} {nuevos.length === 1 ? 'aplauso' : 'aplausos'}! {[...new Set(nuevos.map((a) => a.emoji))].join('')}
+        <span className="flex items-center gap-2 rounded-xl bg-suave px-3 py-2 text-sm font-semibold">
+          <Icono n="aplauso" tam={20} className="text-azul" />
+          <span>
+            ¡Recibiste {nuevos.length} {nuevos.length === 1 ? 'aplauso' : 'aplausos'}! {[...new Set(nuevos.map((a) => a.emoji))].join('')}
+          </span>
         </span>
       )}
       <span className="flex items-center gap-3">
@@ -48,7 +54,7 @@ export function EquipoHoy() {
             : deHoy.size > 0
               ? `${deHoy.size} ${deHoy.size === 1 ? 'compañero entrenó' : 'compañeros entrenaron'} hoy`
               : `${otros.length} ${otros.length === 1 ? 'sesión' : 'sesiones'} del equipo esta semana`}
-          {sinAplaudir > 0 && <span className="block text-texto-2">{sinAplaudir} para aplaudir 👏</span>}
+          {sinAplaudir > 0 && <span className="block text-texto-2">{sinAplaudir} para aplaudir</span>}
         </span>
       </span>
     </Link>

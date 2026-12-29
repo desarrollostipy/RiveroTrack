@@ -5,6 +5,7 @@ import { totalRep } from '../lib/pista'
 import { formatoFecha, formatoKm } from '../lib/formato'
 import { tarjetaLogro } from '../lib/tarjetas'
 import { BotonCompartir } from './Compartir'
+import { Icono } from './Iconos'
 import { Cargando, lanzarConfeti, Tarjeta, Titulo } from './ui'
 
 type Logro = { icono: string; nombre: string; detalle: string; logrado: boolean; actual: number; meta: number; color: string }
@@ -102,52 +103,57 @@ export function Logros({ alumnoId, nombre }: { alumnoId: string; nombre?: string
   const conseguidos = logros.filter((l) => l.logrado).length
 
   return (
-    <Tarjeta>
-      <Titulo>🏅 Rachas y logros</Titulo>
+    <Tarjeta className="@container">
+      <Titulo>Rachas y logros</Titulo>
       {recienes.length > 0 && (
-        <div className="mb-3 animate-pop rounded-2xl boton-accion px-3 py-2 text-center font-bold">
-          🎉 ¡Nuevo logro{recienes.length > 1 ? 's' : ''}: {recienes.join(', ')}!
+        <div role="status" className="mb-3 flex animate-pop items-center justify-center gap-2 rounded-xl boton-accion px-3 py-2 text-center font-bold">
+          <Icono n="trofeo" />
+          <span>
+            ¡Nuevo logro{recienes.length > 1 ? 's' : ''}: {recienes.join(', ')}!
+          </span>
         </div>
       )}
       <div className="mb-3 grid grid-cols-3 gap-2 text-center">
-        <div className={`rounded-xl p-2 ${racha.actual > 0 ? 'bg-linear-to-br from-orange-500 to-red-600 text-white' : 'bg-fondo'}`}>
-          <p className="font-titulo text-2xl font-extrabold">🔥 {racha.actual}</p>
+        <div className={`rounded-xl p-2 ${racha.actual > 0 ? 'bg-cobalto text-white' : 'bg-suave'}`}>
+          <p className="flex items-center justify-center gap-1 font-titulo text-2xl font-bold">
+            <Icono n="fuego" /> {racha.actual}
+          </p>
           <p className={`text-xs ${racha.actual > 0 ? 'text-white/90' : 'text-texto-2'}`}>semanas seguidas</p>
         </div>
-        <div className="rounded-xl bg-linear-to-br from-azul to-marino p-2 text-white">
-          <p className="font-titulo text-2xl font-extrabold">{n}</p>
-          <p className="text-xs text-white/85">sesiones</p>
+        <div className="rounded-xl bg-suave p-2">
+          <p className="font-titulo text-2xl font-bold">{n}</p>
+          <p className="text-xs text-texto-2">sesiones</p>
         </div>
-        <div className="rounded-xl bg-linear-to-br from-pista to-[#0B1B3A] p-2 text-white">
-          <p className="font-titulo text-2xl font-extrabold">{formatoKm(km)}</p>
-          <p className="text-xs text-white/85">km totales</p>
+        <div className="rounded-xl bg-suave p-2">
+          <p className="font-titulo text-2xl font-bold">{formatoKm(km)}</p>
+          <p className="text-xs text-texto-2">km totales</p>
         </div>
       </div>
       {racha.mejor > racha.actual && <p className="mb-2 text-sm text-texto-2">Tu mejor racha: {racha.mejor} semanas.</p>}
       <p className="mb-2 text-sm font-semibold">
         {conseguidos} de {logros.length} logros
       </p>
-      <ul className="grid grid-cols-3 gap-2">
+      <ul className="grid grid-cols-3 gap-2 @xl:grid-cols-4 @3xl:grid-cols-6">
         {logros.map((l) => (
           <li
             key={l.nombre}
             title={l.detalle}
-            className={`relative flex flex-col items-center gap-0.5 rounded-xl border-2 p-2 text-center ${l.logrado ? 'shadow-sm' : 'border-borde bg-fondo'}`}
-            style={l.logrado ? { borderColor: l.color, background: `linear-gradient(160deg, ${l.color}33, ${l.color}0D)` } : undefined}
+            className={`relative flex flex-col items-center gap-0.5 rounded-xl border-2 p-2 text-center ${l.logrado ? '' : 'border-borde bg-suave'}`}
+            style={l.logrado ? { borderColor: `color-mix(in oklab, ${l.color} 70%, var(--color-texto-2))`, background: `${l.color}1F` } : undefined}
           >
             {l.logrado && (
-              <span className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: l.color }} aria-hidden="true">
-                ✓
+              <span className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full text-white" style={{ background: l.color }} aria-hidden="true">
+                <Icono n="ok" tam={14} strokeWidth={3} />
               </span>
             )}
             <span className={`text-3xl ${l.logrado ? '' : 'opacity-35 grayscale'}`} aria-hidden="true">
               {l.icono}
             </span>
-            <span className={`text-xs font-bold leading-tight ${l.logrado ? '' : 'text-texto-2'}`} style={l.logrado ? { color: l.color } : undefined}>
+            <span className={`text-xs font-bold leading-tight ${l.logrado ? 'text-tinta' : 'text-texto-2'}`}>
               {l.nombre}
             </span>
             {l.logrado ? (
-              <span className="text-[0.65rem] font-semibold leading-tight text-texto-2">¡Logrado!</span>
+              <span className="text-xs font-semibold leading-tight text-texto-2">¡Logrado!</span>
             ) : (
               <span className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-borde" aria-label={`${Math.round((100 * l.actual) / l.meta)}%`}>
                 <span className="block h-full rounded-full bg-texto-2/60" style={{ width: `${(100 * l.actual) / l.meta}%` }} />
@@ -162,7 +168,7 @@ export function Logros({ alumnoId, nombre }: { alumnoId: string; nombre?: string
           <BotonCompartir
             className="w-full"
             nombreArchivo="rivero-logros.png"
-            etiqueta="📤 Compartir mi último logro"
+            etiqueta="Compartir mi último logro"
             generar={(estilo) => {
               const ultimo = [...logros].reverse().find((l) => l.logrado)!
               return tarjetaLogro({

@@ -8,7 +8,8 @@
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { randomInt, timingSafeEqual } from 'node:crypto'
-import { emailDesdeCi, esCiValida, esPinValido, limpiarCi } from '../../src/lib/acceso'
+import { esCiValida, esPinValido, limpiarCi } from '../../src/lib/acceso.ts'
+import { crearUsuario } from '../usuarios.ts'
 
 export const config = { path: '/api/gestionar-acceso' }
 
@@ -36,7 +37,8 @@ export default async (req: Request) => {
   }
 
   if (pedido.accion === 'crear-entrenador') return crearEntrenador(admin, pedido)
-  if (pedido.accion === 'solicitar-alta') return solicitarAlta(admin, pedido)
+  // El registro de alumnos pasó a /api/solicitar-alta (con límite de intentos por IP).
+  if (pedido.accion === 'solicitar-alta') return error('Hay una versión nueva de la app. Cerrala, volvé a abrirla y registrate de nuevo.', 410)
 
   // El resto de las acciones las puede hacer solo el entrenador.
   if (!(await esEntrenador(admin, req))) return error('Solo el entrenador puede hacer esto.', 403)
@@ -47,74 +49,18 @@ export default async (req: Request) => {
   return error('Acción desconocida.')
 }
 
-// ---------- Registro de alumnos nuevos ----------
-
-const texto = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '') || null
-const numero = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v))
-
-// El alumno se registra solo. Queda pendiente hasta que el entrenador lo acepta.
-async function solicitarAlta(admin: SupabaseClient, p: Record<string, unknown>) {
-  // Robots: "sitio_web" es un campo oculto; una persona nunca lo completa.
-  if (texto(p.sitio_web)) return respuesta({ ok: true })
-  const ci = limpiarCi(String(p.ci ?? ''))
-  const nombre = texto(p.nombre, 80)
-  const pin = String(p.pin ?? '')
-  const sexo = p.sexo === 'F' || p.sexo === 'M' ? p.sexo : null
-  if (!esCiValida(ci)) return error('La CI tiene que ser solo números.')
-  if (!nombre || nombre.length < 3) return error('Ingresá tu nombre y apellido.')
-  if (!sexo) return error('Elegí tu sexo.')
-  if (!esPinValido(pin)) return error('El PIN tiene que tener 6 números.')
-
-  const nivel = ['principiante', 'intermedio', 'avanzado'].includes(String(p.nivel)) ? String(p.nivel) : null
-  const altura = numero(p.altura_cm)
-  const peso = numero(p.peso_kg)
-  const nacimiento = /^\d{4}-\d{2}-\d{2}$/.test(String(p.fecha_nacimiento ?? '')) ? String(p.fecha_nacimiento) : null
-  if (altura !== null && !(altura >= 100 && altura <= 230)) return error('La altura va de 100 a 230 cm.')
-  if (peso !== null && !(peso >= 25 && peso <= 250)) return error('Revisá el peso.')
-  if (p.acepta_privacidad !== true) return error('Para registrarte tenés que aceptar el aviso de privacidad.')
-
-  // Freno contra registros en masa: un tope de solicitudes esperando revisión.
-  const { count: enEspera } = await admin.from('solicitudes_alta').select('id', { count: 'exact', head: true }).eq('estado', 'pendiente')
-  if ((enEspera ?? 0) >= 40) return error('Hay muchas solicitudes esperando revisión. Avisale a tu entrenador o probá más tarde.', 429)
-
-  // Una CI = una persona.
-  const { data: existente } = await admin.from('profiles').select('id').eq('ci', ci).maybeSingle()
-  if (existente) return error('Ya existe una cuenta con esa CI. Ingresá con tu PIN; si lo olvidaste, pedile a tu entrenador que lo resetee.', 409)
-  const { data: pendiente } = await admin.from('solicitudes_alta').select('id').eq('ci', ci).eq('estado', 'pendiente').maybeSingle()
-  if (pendiente) return error('Ya hay una solicitud pendiente con esa CI. Esperá a que tu entrenador la revise.', 409)
-  // Si el entrenador ya cargó una ficha con esa CI, se permite: al aceptarla se vincula a esa ficha.
-
-  const r = await crearUsuario(admin, { ci, pin, nombre, rol: 'alumno', debeCambiar: false, telefono: texto(p.telefono, 30) })
-  if ('error' in r) return error(r.error)
-
-  const { error: errSolicitud } = await admin.from('solicitudes_alta').insert({
-    profile_id: r.id,
-    ci,
-    nombre,
-    sexo,
-    fecha_nacimiento: nacimiento,
-    telefono: texto(p.telefono, 30),
-    objetivo: texto(p.objetivo),
-    nivel_declarado: nivel,
-    altura_cm: altura,
-    peso_kg: peso === null ? null : Math.round(peso * 10) / 10,
-    comentario: texto(p.comentario, 500),
-    acepta_privacidad_at: new Date().toISOString(),
-  })
-  if (errSolicitud) {
-    await admin.auth.admin.deleteUser(r.id)
-    return error('No se pudo enviar la solicitud. Intentá de nuevo.')
-  }
-  return respuesta({ ok: true })
-}
-
 // Rechazar: borra el acceso creado al registrarse (la CI queda libre).
 async function rechazarSolicitud(admin: SupabaseClient, p: Record<string, unknown>) {
   const { data: s } = await admin.from('solicitudes_alta').select('id, profile_id, estado').eq('id', String(p.solicitud_id ?? '')).maybeSingle()
   if (!s) return error('No se encontró la solicitud.', 404)
   if (s.estado !== 'pendiente') return error('Esta solicitud ya fue revisada.')
-  await admin.from('solicitudes_alta').update({ estado: 'rechazada', profile_id: null, revisado_at: new Date().toISOString() }).eq('id', s.id)
-  if (s.profile_id) await admin.auth.admin.deleteUser(s.profile_id)
+  // Primero el acceso: si falla, la solicitud sigue pendiente y se puede reintentar.
+  if (s.profile_id) {
+    const { error: errBorrar } = await admin.auth.admin.deleteUser(s.profile_id)
+    if (errBorrar && errBorrar.status !== 404) return error('No se pudo borrar el acceso, así que la solicitud sigue pendiente. Intentá de nuevo.', 500)
+  }
+  const { error: errMarca } = await admin.from('solicitudes_alta').update({ estado: 'rechazada', profile_id: null, revisado_at: new Date().toISOString() }).eq('id', s.id)
+  if (errMarca) return error('Se borró el acceso pero no se pudo marcar la solicitud. Tocá rechazar otra vez.', 500)
   return respuesta({ ok: true })
 }
 
@@ -133,38 +79,6 @@ function codigoCorrecto(recibido: unknown) {
   const a = Buffer.from(recibido)
   const b = Buffer.from(esperado)
   return a.length === b.length && timingSafeEqual(a, b)
-}
-
-// Crea el usuario de Auth + su perfil. Si el perfil falla, borra el usuario.
-async function crearUsuario(
-  admin: SupabaseClient,
-  datos: { ci: string; pin: string; nombre: string; rol: 'entrenador' | 'alumno'; debeCambiar?: boolean; telefono?: string | null },
-): Promise<{ id: string } | { error: string }> {
-  const { data: existente } = await admin.from('profiles').select('id').eq('ci', datos.ci).maybeSingle()
-  if (existente) return { error: 'Ya existe un acceso con esa CI.' }
-
-  const { data, error: errAuth } = await admin.auth.admin.createUser({
-    email: emailDesdeCi(datos.ci),
-    password: datos.pin,
-    email_confirm: true,
-  })
-  if (errAuth || !data.user) {
-    return { error: errAuth?.message.includes('already') ? 'Ya existe un acceso con esa CI.' : 'No se pudo crear el acceso.' }
-  }
-
-  const { error: errPerfil } = await admin.from('profiles').insert({
-    id: data.user.id,
-    ci: datos.ci,
-    rol: datos.rol,
-    nombre: datos.nombre,
-    debe_cambiar_clave: datos.debeCambiar ?? datos.rol === 'alumno',
-    telefono: datos.telefono ?? null,
-  })
-  if (errPerfil) {
-    await admin.auth.admin.deleteUser(data.user.id)
-    return { error: 'No se pudo crear el perfil.' }
-  }
-  return { id: data.user.id }
 }
 
 async function crearEntrenador(admin: SupabaseClient, p: Record<string, unknown>) {

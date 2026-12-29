@@ -4,7 +4,10 @@ import { hoyPY, nombreMes, primerDiaMes, sumarDias } from '../lib/fechas'
 import { formatoFecha, formatoKm, formatoRitmo } from '../lib/formato'
 import { tarjetaLista } from '../lib/tarjetas'
 import { BotonCompartir } from './Compartir'
+import { Icono } from './Iconos'
 import { Tarjeta, Titulo, Vacio } from './ui'
+
+const CAJA_TOOLTIP = { background: 'var(--color-superficie)', border: '1px solid var(--color-borde)', borderRadius: 10, color: 'var(--color-tinta)' }
 
 /** 🏆 Mis récords: lo mejor de cada categoría, con fecha. */
 export function Records({ h, nombre }: { h: Historial; nombre?: string }) {
@@ -15,31 +18,29 @@ export function Records({ h, nombre }: { h: Historial; nombre?: string }) {
   const vitrina = records.filter((r) => r.clave.startsWith('marca-') || r.clave.startsWith('pista-'))
   const resto = records.filter((r) => !vitrina.includes(r))
   return (
-    <section className="flex flex-col gap-3">
-      <div className="tarjeta-heroe rounded-3xl p-4 text-[#1B1300]" style={{ background: 'linear-gradient(135deg, #FFE08A, #F2A81D 60%, #C97A06)' }}>
-        <p className="font-titulo text-2xl font-black">🏆 Mi vitrina</p>
-        <p className="text-sm font-semibold opacity-80">Mis mejores marcas y lo mejor de cada categoría</p>
+    <section className="@container flex flex-col gap-3">
+      <div>
+        <h2 className="font-titulo text-xl font-bold">Mi vitrina</h2>
+        <p className="text-sm text-texto-2">Mis mejores marcas y lo mejor de cada categoría</p>
       </div>
       {records.length === 0 && <Vacio>Tus récords van a aparecer acá cuando registres tus primeras sesiones.</Vacio>}
       {vitrina.length > 0 && (
-        <ul className="grid grid-cols-2 gap-2">
+        <ul className="grid grid-cols-2 gap-2 @xl:grid-cols-3 @4xl:grid-cols-5">
           {vitrina.map((r, i) => {
             const nuevo = esNuevo(r.fecha)
             return (
               <li
                 key={r.clave}
-                className={`relative flex animate-pop flex-col items-center gap-0.5 rounded-3xl border p-3 text-center ${
-                  nuevo ? 'border-volt shadow-[0_0_24px_-4px_rgba(200,255,61,0.55)]' : 'border-[#F2B544]/40'
-                }`}
-                style={{ background: 'linear-gradient(170deg, rgba(242,181,68,0.22), rgba(242,181,68,0.03))', animationDelay: `${i * 0.06}s` }}
+                className={`relative flex min-w-0 animate-pop flex-col items-center gap-0.5 rounded-3xl border-2 bg-superficie p-3 text-center ${nuevo ? 'border-azul' : 'border-[#D9A032]/60'}`}
+                style={{ animationDelay: `${i * 0.06}s` }}
               >
-                {nuevo && <span className="boton-accion absolute -top-2 right-2 rounded-full px-2 text-[0.65rem] font-black uppercase">¡Nuevo!</span>}
-                <span className="text-3xl drop-shadow" aria-hidden="true">
+                {nuevo && <span className="absolute -top-2.5 right-2 flex items-center gap-1.5 rounded-md bg-marino px-2 py-0.5 text-xs font-bold text-white"><span className="h-2 w-2 rounded-full bg-volt" aria-hidden="true" />¡Nuevo!</span>}
+                <span className="text-3xl" aria-hidden="true">
                   {r.clave.startsWith('pista-') ? '🏟️' : '🥇'}
                 </span>
-                <span className="text-xs font-bold uppercase tracking-wide text-texto-2">{r.titulo.replace('Marca ', '')}</span>
-                <span className="font-titulo text-2xl font-black tracking-tight text-tinta">{r.valor}</span>
-                <span className="w-full truncate text-[0.7rem] text-texto-2">
+                <span className="text-sm font-semibold text-texto-2">{r.titulo.replace('Marca ', '')}</span>
+                <span className="font-titulo text-2xl font-bold text-tinta">{r.valor}</span>
+                <span className="w-full truncate text-xs text-texto-2">
                   {r.detalle}
                   {r.fecha ? ` · ${formatoFecha(r.fecha)}` : ''}
                 </span>
@@ -48,18 +49,18 @@ export function Records({ h, nombre }: { h: Historial; nombre?: string }) {
           })}
         </ul>
       )}
-      <ul className="grid grid-cols-2 gap-2">
+      <ul className="grid grid-cols-2 gap-2 @xl:grid-cols-3 @4xl:grid-cols-5">
         {resto.map((r) => (
           <li
             key={r.clave}
-            className={`relative flex flex-col gap-0.5 rounded-3xl border bg-superficie p-3 ${esNuevo(r.fecha) ? 'border-volt shadow-[0_0_20px_-6px_rgba(200,255,61,0.5)]' : 'border-borde'}`}
+            className={`relative flex min-w-0 flex-col gap-0.5 rounded-3xl border bg-superficie p-3 ${esNuevo(r.fecha) ? 'border-azul' : 'border-borde'}`}
           >
-            {esNuevo(r.fecha) && <span className="boton-accion absolute -top-2 right-2 rounded-full px-2 text-[0.65rem] font-black uppercase">¡Nuevo!</span>}
+            {esNuevo(r.fecha) && <span className="absolute -top-2.5 right-2 flex items-center gap-1.5 rounded-md bg-marino px-2 py-0.5 text-xs font-bold text-white"><span className="h-2 w-2 rounded-full bg-volt" aria-hidden="true" />¡Nuevo!</span>}
             <span className="text-2xl" aria-hidden="true">
               {r.icono}
             </span>
             <span className="text-xs font-semibold text-texto-2">{r.titulo}</span>
-            <span className="font-mono text-xl font-semibold text-tinta">{r.valor}</span>
+            <span className="font-titulo text-xl font-bold text-tinta">{r.valor}</span>
             <span className="truncate text-xs text-texto-2">
               {r.detalle}
               {r.fecha ? ` · ${formatoFecha(r.fecha)}` : ''}
@@ -72,7 +73,7 @@ export function Records({ h, nombre }: { h: Historial; nombre?: string }) {
           variante="primario"
           className="w-full"
           nombreArchivo="rivero-mis-records.png"
-          etiqueta="📤 Compartir mis récords"
+          etiqueta="Compartir mis récords"
           generar={(estilo) => {
             const meses = resumenMeses(h)
             return tarjetaLista({
@@ -98,7 +99,7 @@ export function Records({ h, nombre }: { h: Historial; nombre?: string }) {
 function BarraReto({ r }: { r: Reto }) {
   const pct = r.meta ? Math.min(100, (100 * r.actual) / r.meta) : 0
   return (
-    <li className={`rounded-2xl border-2 p-3 ${r.cumplido ? 'border-ok bg-linear-to-br from-ok/20 to-ok/5' : 'border-borde bg-superficie'}`}>
+    <li className={`rounded-xl border p-3 ${r.cumplido ? 'border-ok bg-ok/12' : 'border-borde'}`}>
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-2">
           <span className={`text-2xl ${r.cumplido ? '' : 'opacity-70'}`} aria-hidden="true">
@@ -110,7 +111,13 @@ function BarraReto({ r }: { r: Reto }) {
           </span>
         </span>
         <span className={`shrink-0 font-mono text-sm font-semibold ${r.cumplido ? 'text-ok' : ''}`}>
-          {r.cumplido ? '✓ ¡Cumplido!' : `${formatoKm(r.actual)}/${formatoKm(r.meta)}`}
+          {r.cumplido ? (
+            <span className="flex items-center gap-1">
+              <Icono n="ok" tam={18} /> ¡Cumplido!
+            </span>
+          ) : (
+            `${formatoKm(r.actual)}/${formatoKm(r.meta)}`
+          )}
         </span>
       </div>
       <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-borde" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
@@ -127,7 +134,7 @@ export function Retos({ h, nombre }: { h: Historial; nombre?: string }) {
   const cumplidos = todos.filter((r) => r.cumplido)
   return (
     <Tarjeta>
-      <Titulo>🎯 Retos</Titulo>
+      <Titulo>Retos</Titulo>
       {semana.length > 0 && (
         <>
           <p className="mb-1.5 text-sm font-semibold text-texto-2">Esta semana</p>
@@ -148,7 +155,7 @@ export function Retos({ h, nombre }: { h: Historial; nombre?: string }) {
         <BotonCompartir
           className="mt-3 w-full"
           nombreArchivo="rivero-retos.png"
-          etiqueta="📤 Compartir mis retos"
+          etiqueta="Compartir mis retos"
           generar={(estilo) =>
             tarjetaLista({
               estilo,
@@ -180,19 +187,19 @@ export function Comparar({ h }: { h: Historial }) {
   const conRitmo = meses.filter((m) => m.ritmo)
   return (
     <Tarjeta>
-      <Titulo>📈 Este mes vs. el anterior</Titulo>
+      <Titulo>Este mes vs. el anterior</Titulo>
       <div className="mb-3 grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-xl bg-fondo p-2">
-          <p className="font-titulo text-xl font-extrabold">{formatoKm(act.km)}</p>
+        <div className="rounded-xl bg-suave p-2">
+          <p className="font-titulo text-xl font-bold">{formatoKm(act.km)}</p>
           <p className="text-xs text-texto-2">km ({formatoKm(ant.km)} antes)</p>
           {dKm !== null && <p className={`text-xs font-bold ${dKm >= 0 ? 'text-ok' : 'text-mal'}`}>{dKm >= 0 ? '▲' : '▼'} {Math.abs(dKm)}%</p>}
         </div>
-        <div className="rounded-xl bg-fondo p-2">
-          <p className="font-titulo text-xl font-extrabold">{act.sesiones}</p>
+        <div className="rounded-xl bg-suave p-2">
+          <p className="font-titulo text-xl font-bold">{act.sesiones}</p>
           <p className="text-xs text-texto-2">sesiones ({ant.sesiones} antes)</p>
         </div>
-        <div className="rounded-xl bg-fondo p-2">
-          <p className="font-titulo text-xl font-extrabold">{act.ritmo ? formatoRitmo(act.ritmo) : '—'}</p>
+        <div className="rounded-xl bg-suave p-2">
+          <p className="font-titulo text-xl font-bold">{act.ritmo ? formatoRitmo(act.ritmo) : '—'}</p>
           <p className="text-xs text-texto-2">ritmo ({ant.ritmo ? formatoRitmo(ant.ritmo) : '—'} antes)</p>
           {act.ritmo && ant.ritmo ? (
             <p className={`text-xs font-bold ${act.ritmo <= ant.ritmo ? 'text-ok' : 'text-mal'}`}>
@@ -205,12 +212,12 @@ export function Comparar({ h }: { h: Historial }) {
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={meses} margin={{ top: 8, right: 4, left: -20, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--color-borde)" />
-            <XAxis dataKey="mes" tick={{ fontSize: 11, fill: 'var(--color-texto-2)' }} tickLine={false} axisLine={false} />
-            <YAxis tick={{ fontSize: 11, fill: 'var(--color-texto-2)' }} tickLine={false} axisLine={false} />
-            <Tooltip />
-            <Legend wrapperStyle={{ fontSize: 12 }} />
-            <Bar dataKey="km" name="Km" fill="var(--color-azul)" radius={[6, 6, 0, 0]} />
-            <Bar dataKey="sesiones" name="Sesiones" fill="#7EA6FF" radius={[6, 6, 0, 0]} />
+            <XAxis dataKey="mes" tick={{ fontSize: 12, fill: 'var(--color-texto-2)' }} tickLine={false} axisLine={false} />
+            <YAxis tick={{ fontSize: 12, fill: 'var(--color-texto-2)' }} tickLine={false} axisLine={false} />
+            <Tooltip contentStyle={CAJA_TOOLTIP} cursor={{ fill: 'var(--color-suave)' }} />
+            <Legend wrapperStyle={{ fontSize: 12 }} formatter={(v) => <span className="text-texto-2">{v}</span>} />
+            <Bar dataKey="km" name="Km" fill="var(--color-hecho)" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="sesiones" name="Sesiones" fill="var(--color-plan)" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -221,10 +228,10 @@ export function Comparar({ h }: { h: Historial }) {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={meses} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                 <CartesianGrid vertical={false} stroke="var(--color-borde)" />
-                <XAxis dataKey="mes" tick={{ fontSize: 11, fill: 'var(--color-texto-2)' }} tickLine={false} axisLine={false} />
-                <YAxis reversed domain={['dataMin - 10', 'dataMax + 10']} tickFormatter={(v) => formatoRitmo(v)} tick={{ fontSize: 11, fill: 'var(--color-texto-2)' }} tickLine={false} axisLine={false} />
-                <Tooltip formatter={(v) => `${formatoRitmo(Number(v))}/km`} />
-                <Line type="monotone" dataKey="ritmo" name="Ritmo" stroke="#0F6E78" strokeWidth={3} dot={{ r: 4 }} connectNulls />
+                <XAxis dataKey="mes" tick={{ fontSize: 12, fill: 'var(--color-texto-2)' }} tickLine={false} axisLine={false} />
+                <YAxis reversed domain={['dataMin - 10', 'dataMax + 10']} tickFormatter={(v) => formatoRitmo(v)} tick={{ fontSize: 12, fill: 'var(--color-texto-2)' }} tickLine={false} axisLine={false} />
+                <Tooltip contentStyle={CAJA_TOOLTIP} formatter={(v) => `${formatoRitmo(Number(v))}/km`} />
+                <Line type="monotone" dataKey="ritmo" name="Ritmo" stroke="var(--color-hecho)" strokeWidth={3} dot={{ r: 4 }} connectNulls />
               </LineChart>
             </ResponsiveContainer>
           </div>

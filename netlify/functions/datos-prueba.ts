@@ -3,7 +3,7 @@
 // el tiempo máximo de las funciones de Netlify.
 
 import { createClient } from '@supabase/supabase-js'
-import { cargarAlumnoPrueba, entrenadorId, limpiarDatosPrueba } from '../../scripts/datos-prueba.ts'
+import { cargarAlumnoPrueba, entrenadorId, limpiarDatosPrueba, planLimpieza } from '../../scripts/datos-prueba.ts'
 
 export const config = { path: '/api/datos-prueba' }
 
@@ -32,6 +32,12 @@ export default async (req: Request) => {
         return respuesta({ error: 'Cargar alumnos de prueba está desactivado en la app real. Borrar los existentes sí se puede.' }, 403)
       const nombre = await cargarAlumnoPrueba(db, Number(pedido.indice), await entrenadorId(db))
       return respuesta({ ok: true, nombre })
+    }
+    // Vista previa: qué se borraría, sin tocar nada.
+    if (pedido.accion === 'previsualizar') {
+      const plan = await planLimpieza(db)
+      const borrar = [...plan.fichas.map((f) => f.nombre), ...plan.perfiles.map((x) => x.nombre)]
+      return respuesta({ ok: true, borrar: [...new Set(borrar)], noBorrados: plan.noBorrados })
     }
     if (pedido.accion === 'limpiar') return respuesta({ ok: true, ...(await limpiarDatosPrueba(db)) })
     return respuesta({ error: 'Acción desconocida.' }, 400)

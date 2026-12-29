@@ -6,11 +6,12 @@ import { DIAS, diaSemana, hoyPY, sumarDias } from '../../lib/fechas'
 import { formatoFecha } from '../../lib/formato'
 import { colorPuntaje, PREGUNTAS_BIENESTAR, puntajeBienestar, type Bienestar } from '../../lib/salud'
 import { Boton, Campo, MensajeError, Tarjeta, Titulo, Vacio } from '../ui'
+import { Icono } from '../Iconos'
 
 type Respuestas = { sueno: number; energia: number; dolor: number; animo: number }
 
 const COLOR = { ok: 'bg-ok', parcial: 'bg-parcial', mal: 'bg-mal' } as const
-const TEXTO_COLOR = { ok: 'text-ok', parcial: 'text-[#9A6B00]', mal: 'text-mal' } as const
+const TEXTO_COLOR = { ok: 'text-ok', parcial: 'text-parcial-tinta', mal: 'text-mal' } as const
 
 /** Resumen en emojis de un día (😴 ⚡ 😀 😊). */
 export function EmojisBienestar({ b }: { b: Respuestas }) {
@@ -76,10 +77,10 @@ export function BienestarHoy({ alumnoId }: { alumnoId: string }) {
           </p>
         </div>
         <div className="text-right">
-          <p className={`font-titulo text-2xl font-extrabold ${TEXTO_COLOR[c]}`}>{p}</p>
+          <p className={`font-titulo text-2xl font-bold ${TEXTO_COLOR[c]}`}>{p}</p>
           <button
             type="button"
-            className="text-sm font-semibold text-azul"
+            className="min-h-11 min-w-11 text-sm font-semibold text-azul"
             onClick={() => {
               setResp({ sueno: registro.sueno, energia: registro.energia, dolor: registro.dolor, animo: registro.animo })
               setNota(registro.nota ?? '')
@@ -90,8 +91,10 @@ export function BienestarHoy({ alumnoId }: { alumnoId: string }) {
           </button>
         </div>
         {registro.dolor >= 3 && (
-          <Link to="/salud?tab=molestias" className="w-full rounded-xl bg-parcial/20 px-3 py-2 text-sm font-semibold">
-            🩹 ¿Te duele algo? Marcá dónde, así tu entrenador lo tiene en cuenta →
+          <Link to="/salud?tab=molestias" className="flex min-h-11 w-full items-center gap-2 rounded-xl bg-parcial/20 px-3 py-2 text-sm font-semibold">
+            <Icono n="alerta" tam={18} className="text-parcial-tinta" />
+            <span className="flex-1">¿Te duele algo? Marcá dónde, así tu entrenador lo tiene en cuenta</span>
+            <Icono n="derecha" tam={18} />
           </Link>
         )}
       </Tarjeta>
@@ -99,14 +102,18 @@ export function BienestarHoy({ alumnoId }: { alumnoId: string }) {
   }
 
   return (
-    <Tarjeta>
-      <Titulo>☀️ ¿Cómo amaneciste?</Titulo>
+    <Tarjeta className="@container max-sm:!px-3">
+      <Titulo>
+        <span className="flex items-center gap-2">
+          <Icono n="sol" className="text-azul" /> ¿Cómo amaneciste?
+        </span>
+      </Titulo>
       <p className="-mt-1 mb-3 text-sm text-texto-2">10 segundos. Le sirve a tu entrenador para ajustar tu plan.</p>
-      <div className="flex flex-col gap-3">
+      <div className="grid gap-3 @2xl:grid-cols-2 @2xl:gap-x-5">
         {PREGUNTAS_BIENESTAR.map((p) => (
           <fieldset key={p.campo}>
             <legend className="mb-1 text-sm font-semibold">{p.titulo}</legend>
-            <div className="grid grid-cols-5 gap-1.5">
+            <div className="grid grid-cols-5 gap-0.5 @sm:gap-1.5">
               {p.opciones.map((emoji, i) => {
                 const elegido = resp[p.campo] === i + 1
                 return (
@@ -116,21 +123,23 @@ export function BienestarHoy({ alumnoId }: { alumnoId: string }) {
                     aria-pressed={elegido}
                     aria-label={p.textos[i]}
                     onClick={() => setResp((r) => ({ ...r, [p.campo]: i + 1 }))}
-                    className={`flex min-h-14 flex-col items-center justify-center rounded-xl border-2 text-2xl transition ${
-                      elegido ? 'scale-105 border-azul bg-azul/10' : 'border-borde bg-superficie opacity-80'
+                    className={`flex min-h-14 flex-col items-center justify-center rounded-xl border-2 py-1 text-2xl transition ${
+                      elegido ? 'border-azul bg-suave' : 'border-borde bg-superficie'
                     }`}
                   >
                     {emoji}
-                    <span className="text-[0.6rem] font-semibold text-texto-2">{p.textos[i]}</span>
+                    <span className="max-w-full break-words text-center text-xs font-medium leading-tight tracking-tighter text-texto-2">{p.textos[i]}</span>
                   </button>
                 )
               })}
             </div>
           </fieldset>
         ))}
-        <Campo id="bienestar-nota" label="¿Algo para contar? (opcional)" value={nota} maxLength={300} onChange={(e) => setNota(e.target.value)} />
-        <MensajeError>{error}</MensajeError>
-        <Boton onClick={guardar} disabled={guardando || !completo}>
+        <Campo className="@2xl:col-span-2" id="bienestar-nota" label="¿Algo para contar? (opcional)" value={nota} maxLength={300} onChange={(e) => setNota(e.target.value)} />
+        <div className="empty:hidden @2xl:col-span-2">
+          <MensajeError>{error}</MensajeError>
+        </div>
+        <Boton className="@2xl:col-span-2" onClick={guardar} disabled={guardando || !completo}>
           {guardando ? 'Guardando…' : 'Guardar'}
         </Boton>
       </div>
@@ -160,11 +169,13 @@ export function HistorialBienestar({ alumnoId }: { alumnoId: string }) {
 
   return (
     <Tarjeta>
-      <Titulo accion={prom !== null ? <span className={`font-titulo text-xl font-extrabold ${TEXTO_COLOR[colorPuntaje(prom)]}`}>{prom}</span> : undefined}>
-        ☀️ Bienestar · 14 días
+      <Titulo accion={prom !== null ? <span className={`font-titulo text-xl font-bold ${TEXTO_COLOR[colorPuntaje(prom)]}`}>{prom}</span> : undefined}>
+        <span className="flex items-center gap-2">
+          <Icono n="sol" className="text-azul" /> Bienestar · 14 días
+        </span>
       </Titulo>
       {filas.length === 0 ? (
-        <Vacio>Todavía no hay registros de bienestar.</Vacio>
+        <Vacio>Todavía no hay registros de bienestar. Se cargan desde el inicio, en «¿Cómo amaneciste?».</Vacio>
       ) : (
         <>
           <div className="flex h-28 gap-1" role="img" aria-label={`Bienestar de los últimos 14 días, promedio ${prom}`}>
@@ -175,12 +186,12 @@ export function HistorialBienestar({ alumnoId }: { alumnoId: string }) {
                 <div key={d} className="flex flex-1 flex-col items-center gap-1">
                   <div className="flex w-full flex-1 items-end">
                     <div
-                      className={`w-full rounded-t-md ${b ? COLOR[colorPuntaje(p)] : 'bg-borde'}`}
+                      className={`w-full rounded-t-sm ${b ? COLOR[colorPuntaje(p)] : 'bg-borde'}`}
                       style={{ height: b ? `${Math.max(8, p)}%` : '4px' }}
                       title={b ? `${formatoFecha(d)}: ${p}` : `${formatoFecha(d)}: sin registro`}
                     />
                   </div>
-                  <span className="text-[0.6rem] text-texto-2">{DIAS[diaSemana(d)][0]}</span>
+                  <span className="text-xs text-texto-2">{DIAS[diaSemana(d)][0]}</span>
                 </div>
               )
             })}

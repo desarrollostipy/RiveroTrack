@@ -5,16 +5,17 @@ import { useSesion } from './lib/sesion'
 import { configFaltante } from './lib/supabase'
 import { MiAlumnoProvider, useMiAlumno } from './lib/alumno'
 import { useNoLeidos } from './lib/chat'
-import { ConPestanas, type Pestana } from './components/ConPestanas'
+import { Armazon, type Destino } from './components/Armazon'
+import { ConPestanas } from './components/ConPestanas'
 import { CargarRapido } from './components/CargarRapido'
 import { Boton, Cargando, SinConexion, Tarjeta } from './components/ui'
-import { IconoAlumnos, IconoCarreras, IconoChat, IconoCuentas, IconoEvolucion, IconoHoy, IconoPlanes, IconoSemana } from './components/Iconos'
 import Ingreso from './pages/Ingreso'
 import PrimerUso from './pages/PrimerUso'
 import CambiarPin from './pages/CambiarPin'
 import Registro from './pages/Registro'
 const Solicitudes = pantalla(() => import('./pages/entrenador/Solicitudes'))
 // Cada pantalla se descarga recién cuando se abre: la primera carga es más liviana.
+const Inicio = pantalla(() => import('./pages/entrenador/Inicio'))
 const Alumnos = pantalla(() => import('./pages/entrenador/Alumnos'))
 const FichaAlumno = pantalla(() => import('./pages/entrenador/FichaAlumno'))
 const AlumnoForm = pantalla(() => import('./pages/entrenador/AlumnoForm'))
@@ -60,20 +61,29 @@ const Equipo = pantalla(() => import('./pages/Equipo'))
 const Asistente = pantalla(() => import('./pages/entrenador/Asistente'))
 const TomarAsistencia = pantalla(() => import('./pages/entrenador/Asistencia').then((m) => ({ default: m.TomarAsistencia })))
 
-const pestanasEntrenador = (chat: number): Pestana[] => [
-  { a: '/alumnos', texto: 'Alumnos', icono: <IconoAlumnos /> },
-  { a: '/planes', texto: 'Planes', icono: <IconoPlanes /> },
-  { a: '/mensajes', texto: 'Chat', icono: <IconoChat />, aviso: chat },
-  { a: '/cuentas', texto: 'Cuentas', icono: <IconoCuentas /> },
-  { a: '/evolucion', texto: 'Evolución', icono: <IconoEvolucion /> },
+// Menú del entrenador. En el celular entran cinco; Cuentas y Evolución quedan en "Más".
+const cuentas: Destino = { a: '/cuentas', texto: 'Cuentas', icono: 'cuentas' }
+const evolucion: Destino = { a: '/evolucion', texto: 'Evolución', icono: 'evolucion' }
+const menuEntrenador = (chat: number): Destino[] => [
+  { a: '/inicio', texto: 'Inicio', icono: 'inicio' },
+  { a: '/alumnos', texto: 'Alumnos', icono: 'alumnos' },
+  { a: '/planes', texto: 'Planes', icono: 'planes' },
+  { a: '/mensajes', texto: 'Chat', icono: 'chat', aviso: chat },
 ]
 
-const pestanasAlumno = (chat: number): Pestana[] => [
-  { a: '/hoy', texto: 'Hoy', icono: <IconoHoy /> },
-  { a: '/semana', texto: 'Semana', icono: <IconoSemana /> },
-  { a: '/chat', texto: 'Chat', icono: <IconoChat />, aviso: chat },
-  { a: '/carreras', texto: 'Carreras', icono: <IconoCarreras /> },
-  { a: '/progreso', texto: 'Progreso', icono: <IconoEvolucion /> },
+const menuAlumno = (chat: number): Destino[] => [
+  { a: '/hoy', texto: 'Hoy', icono: 'inicio' },
+  { a: '/semana', texto: 'Semana', icono: 'semana' },
+  { a: '/chat', texto: 'Chat', icono: 'chat', aviso: chat },
+  { a: '/carreras', texto: 'Carreras', icono: 'bandera' },
+  { a: '/progreso', texto: 'Progreso', icono: 'evolucion' },
+]
+const otrosAlumno: Destino[] = [
+  { a: '/equipo', texto: 'Equipo', icono: 'alumnos' },
+  { a: '/salud', texto: 'Mi salud', icono: 'corazon' },
+  { a: '/pagos', texto: 'Mis pagos', icono: 'cuentas' },
+  { a: '/calculadora', texto: 'Calculadora', icono: 'calculadora' },
+  { a: '/perfil', texto: 'Mi perfil', icono: 'persona' },
 ]
 export default function App() {
   const { cargando, session, perfil, salir, sinConexion, recargarPerfil } = useSesion()
@@ -126,77 +136,91 @@ export default function App() {
 
 function RutasEntrenador({ miId }: { miId: string }) {
   const { total } = useNoLeidos(miId)
+  const menu = menuEntrenador(total)
   return (
-    <Suspense fallback={<Cargando pantalla />}>
-      <Routes>
-        <Route element={<ConPestanas pestanas={pestanasEntrenador(total)} />}>
-          <Route path="/alumnos" element={<Alumnos />} />
-          <Route path="/planes" element={<Planes />} />
-          <Route path="/mensajes" element={<Mensajes />} />
-          <Route path="/cuentas" element={<Cuentas />} />
-          <Route path="/evolucion" element={<Evolucion />} />
-        </Route>
-        <Route path="/alumnos/nuevo" element={<AlumnoForm />} />
-        <Route path="/alumnos/:id" element={<FichaAlumno />} />
-        <Route path="/alumnos/:id/editar" element={<AlumnoForm />} />
-        <Route path="/alumnos/:id/plan" element={<EditorPlan />} />
-        <Route path="/evaluar/:sesionId" element={<EvaluarSesion />} />
-        <Route path="/solicitudes" element={<Solicitudes />} />
-        <Route path="/competencias" element={<CompetenciasEntrenador />} />
-        <Route path="/chat/:alumnoId" element={<ChatEntrenador />} />
-        <Route path="/herramientas" element={<Herramientas />} />
-        <Route path="/anuncios" element={<Anuncios />} />
-        <Route path="/grupos" element={<Grupos />} />
-        <Route path="/plantillas" element={<Plantillas />} />
-        <Route path="/asistencia" element={<Asistencia />} />
-        <Route path="/asistencia/:id" element={<TomarAsistencia />} />
-        <Route path="/calculadora" element={<Calculadora />} />
-        <Route path="/agenda" element={<Agenda />} />
-        <Route path="/alertas" element={<Alertas />} />
-        <Route path="/emergencias" element={<Emergencias />} />
-        <Route path="/desafios" element={<Desafios />} />
-        <Route path="/eventos" element={<EventosEntrenador />} />
-        <Route path="/mensaje-masivo" element={<MensajeMasivo />} />
-        <Route path="/ranking" element={<RankingEntrenador />} />
-        <Route path="/plan-carrera/:id" element={<PlanCarrera />} />
-        <Route path="/finanzas" element={<Finanzas />} />
-        <Route path="/tablero" element={<Tablero />} />
-        <Route path="/resumen-semanal" element={<ResumenSemanal />} />
-        <Route path="/equipo" element={<Equipo />} />
-        <Route path="/asistente" element={<Asistente />} />
-        <Route path="/perfil" element={<Perfil />} />
-        <Route path="*" element={<Navigate to="/alumnos" replace />} />
-      </Routes>
-    </Suspense>
+    <Armazon
+      principales={[...menu, cuentas, evolucion]}
+      otros={[
+        { a: '/competencias', texto: 'Competencias', icono: 'bandera' },
+        { a: '/herramientas', texto: 'Más herramientas', icono: 'mas' },
+        { a: '/perfil', texto: 'Mi perfil', icono: 'persona' },
+      ]}
+    >
+      <Suspense fallback={<Cargando pantalla />}>
+        <Routes>
+          <Route element={<ConPestanas pestanas={[...menu, { a: '/herramientas', texto: 'Más', icono: 'mas' }]} />}>
+            <Route path="/inicio" element={<Inicio />} />
+            <Route path="/herramientas" element={<Herramientas />} />
+            <Route path="/alumnos" element={<Alumnos />} />
+            <Route path="/planes" element={<Planes />} />
+            <Route path="/mensajes" element={<Mensajes />} />
+            <Route path="/cuentas" element={<Cuentas />} />
+            <Route path="/evolucion" element={<Evolucion />} />
+          </Route>
+          <Route path="/alumnos/nuevo" element={<AlumnoForm />} />
+          <Route path="/alumnos/:id" element={<FichaAlumno />} />
+          <Route path="/alumnos/:id/editar" element={<AlumnoForm />} />
+          <Route path="/alumnos/:id/plan" element={<EditorPlan />} />
+          <Route path="/evaluar/:sesionId" element={<EvaluarSesion />} />
+          <Route path="/solicitudes" element={<Solicitudes />} />
+          <Route path="/competencias" element={<CompetenciasEntrenador />} />
+          <Route path="/chat/:alumnoId" element={<ChatEntrenador />} />
+          <Route path="/anuncios" element={<Anuncios />} />
+          <Route path="/grupos" element={<Grupos />} />
+          <Route path="/plantillas" element={<Plantillas />} />
+          <Route path="/asistencia" element={<Asistencia />} />
+          <Route path="/asistencia/:id" element={<TomarAsistencia />} />
+          <Route path="/calculadora" element={<Calculadora />} />
+          <Route path="/agenda" element={<Agenda />} />
+          <Route path="/alertas" element={<Alertas />} />
+          <Route path="/emergencias" element={<Emergencias />} />
+          <Route path="/desafios" element={<Desafios />} />
+          <Route path="/eventos" element={<EventosEntrenador />} />
+          <Route path="/mensaje-masivo" element={<MensajeMasivo />} />
+          <Route path="/ranking" element={<RankingEntrenador />} />
+          <Route path="/plan-carrera/:id" element={<PlanCarrera />} />
+          <Route path="/finanzas" element={<Finanzas />} />
+          <Route path="/tablero" element={<Tablero />} />
+          <Route path="/resumen-semanal" element={<ResumenSemanal />} />
+          <Route path="/equipo" element={<Equipo />} />
+          <Route path="/asistente" element={<Asistente />} />
+          <Route path="/perfil" element={<Perfil />} />
+          <Route path="*" element={<Navigate to="/inicio" replace />} />
+        </Routes>
+      </Suspense>
+    </Armazon>
   )
 }
 
 function RutasAlumno({ miId }: { miId: string }) {
   const { alumno } = useMiAlumno()
   const { total } = useNoLeidos(miId, alumno.id)
+  const menu = menuAlumno(total)
   return (
-    <Suspense fallback={<Cargando pantalla />}>
-      <Routes>
-        <Route element={<ConPestanas pestanas={pestanasAlumno(total)} central={<CargarRapido />} />}>
-          <Route path="/hoy" element={<Hoy />} />
-          <Route path="/semana" element={<MiSemana />} />
-          <Route path="/chat" element={<ChatAlumno />} />
-          <Route path="/carreras" element={<Carreras />} />
-          <Route path="/progreso" element={<Progreso />} />
-        </Route>
-        <Route path="/registrar/:sesionId" element={<RegistrarSesion />} />
-        <Route path="/calculadora" element={<Calculadora />} />
-        <Route path="/salud" element={<Salud />} />
-        <Route path="/zapatillas" element={<MisZapatillas />} />
-        <Route path="/ciclo" element={<Ciclo />} />
-        <Route path="/mi-anio" element={<MiAnio />} />
-        <Route path="/carrera/:id" element={<ModoCarrera />} />
-        <Route path="/pagos" element={<MisPagos />} />
-        <Route path="/equipo" element={<Equipo />} />
-        <Route path="/perfil" element={<Perfil />} />
-        <Route path="*" element={<Navigate to="/hoy" replace />} />
-      </Routes>
-    </Suspense>
+    <Armazon principales={menu} otros={otrosAlumno} central={<CargarRapido lateral />}>
+      <Suspense fallback={<Cargando pantalla />}>
+        <Routes>
+          <Route element={<ConPestanas pestanas={menu} central={<CargarRapido />} />}>
+            <Route path="/hoy" element={<Hoy />} />
+            <Route path="/semana" element={<MiSemana />} />
+            <Route path="/chat" element={<ChatAlumno />} />
+            <Route path="/carreras" element={<Carreras />} />
+            <Route path="/progreso" element={<Progreso />} />
+          </Route>
+          <Route path="/registrar/:sesionId" element={<RegistrarSesion />} />
+          <Route path="/calculadora" element={<Calculadora />} />
+          <Route path="/salud" element={<Salud />} />
+          <Route path="/zapatillas" element={<MisZapatillas />} />
+          <Route path="/ciclo" element={<Ciclo />} />
+          <Route path="/mi-anio" element={<MiAnio />} />
+          <Route path="/carrera/:id" element={<ModoCarrera />} />
+          <Route path="/pagos" element={<MisPagos />} />
+          <Route path="/equipo" element={<Equipo />} />
+          <Route path="/perfil" element={<Perfil />} />
+          <Route path="*" element={<Navigate to="/hoy" replace />} />
+        </Routes>
+      </Suspense>
+    </Armazon>
   )
 }
 function Aviso({ titulo, children }: { titulo: string; children: ReactNode }) {

@@ -3,8 +3,9 @@ import { archivoCalendario, descargar, guardarHora, horaGuardada } from '../lib/
 import type { SemanaCompleta } from '../lib/tipos'
 import { useTipos } from './Semana'
 import { Boton, Campo, Hoja } from './ui'
+import { Icono } from './Iconos'
 
-/** "📅 Agregar al calendario": baja un archivo que el celular agrega a su calendario. */
+/** "Agregar al calendario": baja un archivo que el celular agrega a su calendario. */
 export function AgregarCalendario({ semana, lunes }: { semana: SemanaCompleta; lunes: string }) {
   const { tipo } = useTipos()
   const [abierta, setAbierta] = useState(false)
@@ -28,7 +29,8 @@ export function AgregarCalendario({ semana, lunes }: { semana: SemanaCompleta; l
   return (
     <>
       <Boton variante="borde" onClick={() => setAbierta(true)}>
-        📅 Agregar al calendario del celular
+        <Icono n="planes" tam={18} className="mr-2 inline align-text-bottom" />
+        Agregar al calendario del celular
       </Boton>
       <Hoja titulo="Agregar al calendario" abierta={abierta} onCerrar={() => setAbierta(false)}>
         <p className="text-sm text-texto-2">

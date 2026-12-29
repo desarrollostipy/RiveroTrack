@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { hoyPY, sumarDias } from '../lib/fechas'
 import { Tarjeta } from './ui'
+import { Icono } from './Iconos'
 
 /** Asistencia a entrenamientos grupales en los últimos 30 días. */
 export function AsistenciaMes({ alumnoId }: { alumnoId: string }) {
@@ -27,10 +28,12 @@ export function AsistenciaMes({ alumnoId }: { alumnoId: string }) {
   return (
     <Tarjeta className="flex items-center justify-between gap-2">
       <span>
-        <span className="block font-semibold">📍 Entrenamientos grupales</span>
+        <span className="flex items-center gap-2 font-semibold">
+          <Icono n="lugar" tam={18} className="text-azul" /> Entrenamientos grupales
+        </span>
         <span className="text-sm text-texto-2">Últimos 30 días</span>
       </span>
-      <span className="font-titulo text-2xl font-extrabold text-azul">
+      <span className="font-titulo text-2xl font-bold text-azul">
         {d.fue}/{d.total}
       </span>
     </Tarjeta>

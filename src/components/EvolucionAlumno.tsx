@@ -1,3 +1,4 @@
+import { Icono } from './Iconos'
 import { useEffect, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { supabase } from '../lib/supabase'
@@ -79,11 +80,11 @@ export function GraficoKm({ semanas, lunes }: { semanas: FilaResumen[]; lunes: s
           <XAxis dataKey="semana" tick={{ fontSize: 11, fill: 'var(--color-texto-2)' }} tickLine={false} axisLine={false} />
           <YAxis tick={{ fontSize: 11, fill: 'var(--color-texto-2)' }} tickLine={false} axisLine={false} />
           <Tooltip formatter={(v) => `${v} km`} />
-          <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Bar dataKey="Planificado" fill="var(--color-borde)" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="Hecho" radius={[4, 4, 0, 0]} fill="var(--color-azul)">
+          <Legend wrapperStyle={{ fontSize: 12 }} formatter={(v) => <span style={{ color: 'var(--color-texto-2)' }}>{v}</span>} />
+          <Bar dataKey="Planificado" fill="var(--color-plan)" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="Hecho" radius={[4, 4, 0, 0]} fill="var(--color-hecho)">
             {datos.map((d) => (
-              <Cell key={d.semana} fill="var(--color-azul)" fillOpacity={d.actual ? 0.45 : 1} />
+              <Cell key={d.semana} fill="var(--color-hecho)" fillOpacity={d.actual ? 0.45 : 1} />
             ))}
           </Bar>
         </BarChart>
@@ -110,7 +111,7 @@ export function GraficoFondos({ fondos }: { fondos: PuntoFondo[] }) {
             axisLine={false}
           />
           <Tooltip formatter={(v) => `${formatoRitmo(Number(v))}/km`} />
-          <Line type="monotone" dataKey="ritmo" name="Ritmo" stroke="#0F6E78" strokeWidth={2.5} dot={{ r: 3 }} />
+          <Line type="monotone" dataKey="ritmo" name="Ritmo" stroke="var(--color-pista)" strokeWidth={2.5} dot={{ r: 3 }} />
         </LineChart>
       </ResponsiveContainer>
     </div>
@@ -144,12 +145,13 @@ export function EvolucionAlumno({ alumnoId }: { alumnoId: string }) {
           tono={ind.variacion !== null && ind.variacion < 0 ? 'ok' : ind.variacion ? 'mal' : 'normal'}
         />
       </div>
-      <Tarjeta>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,26rem),1fr))] gap-3">
+      <Tarjeta className="min-w-0">
         <Titulo>Km por semana</Titulo>
         <GraficoKm semanas={datos.semanas} lunes={datos.lunes} />
         <p className="text-xs text-texto-2">La semana en curso aparece en tono más claro.</p>
       </Tarjeta>
-      <Tarjeta>
+      <Tarjeta className="min-w-0">
         <Titulo>Ritmo en fondos</Titulo>
         <GraficoFondos fondos={datos.fondos} />
         {ind.actual && (
@@ -163,12 +165,15 @@ export function EvolucionAlumno({ alumnoId }: { alumnoId: string }) {
           </p>
         )}
       </Tarjeta>
+      </div>
       <Tarjeta>
         <Titulo>Para tener en cuenta</Titulo>
         {alertas.length ? (
           <ul className="flex flex-col gap-1 text-sm text-mal">
             {alertas.map((a) => (
-              <li key={a}>⚠ {a}</li>
+              <li key={a} className="flex items-start gap-2">
+                <Icono n="alerta" tam={16} className="mt-0.5" /> {a}
+              </li>
             ))}
           </ul>
         ) : (

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
 import { mensajeError } from '../lib/consultas'
 import { DIAS, diaSemana, hoyPY, sumarDias } from '../lib/fechas'
-import { formatoDuracion, formatoFecha, formatoRitmo, leerDuracion, leerNumero, leerRitmo } from '../lib/formato'
+import { formatoDuracion, formatoFecha, formatoRitmo, leerDuracion, leerNumero, leerRitmo, tipearDuracion } from '../lib/formato'
 import { DEPORTES, nombreActividad, textoDistancia, type ActividadExtra, type Deporte } from '../lib/extras'
 import { AreaTexto, Boton, Campo, Hoja, MensajeError, Opciones } from './ui'
+import { Icono } from './Iconos'
 
 const SENSACIONES = [
   { valor: 1, texto: '😣' },
@@ -14,12 +16,25 @@ const SENSACIONES = [
   { valor: 5, texto: '🤩' },
 ]
 
+const EXTRA_GUARDADA = 'rivero:extra-guardada'
+
+/** Avisa a las pantallas abiertas cuando se guarda una actividad desde cualquier lado (también el botón "+"). */
+export function useAlGuardarExtra(alGuardar: () => void) {
+  const fn = useRef(alGuardar)
+  fn.current = alGuardar
+  useEffect(() => {
+    const oir = () => fn.current()
+    window.addEventListener(EXTRA_GUARDADA, oir)
+    return () => window.removeEventListener(EXTRA_GUARDADA, oir)
+  }, [])
+}
+
 /** Una actividad extra en forma de etiqueta: "🏊 Natación · 45 min · 1.500 m". */
 export function ChipExtra({ a, onBorrar }: { a: ActividadExtra; onBorrar?: () => void }) {
-  const partes = [`${a.duracion_min} min`, textoDistancia(a), a.ritmo_seg ? `${formatoRitmo(a.ritmo_seg)}/km` : null, a.fc_prom ? `❤️ ${a.fc_prom}` : null, a.sensacion ? SENSACIONES[a.sensacion - 1].texto : null].filter(Boolean)
+  const partes = [`${a.duracion_min} min`, textoDistancia(a), a.ritmo_seg ? `${formatoRitmo(a.ritmo_seg)}/km` : null, a.fc_prom ? `FC ${a.fc_prom}` : null, a.sensacion ? SENSACIONES[a.sensacion - 1].texto : null].filter(Boolean)
   return (
-    <div className="flex items-start justify-between gap-2 rounded-xl bg-pista/10 px-3 py-2 text-sm">
-      <div className="min-w-0">
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-pista/25 bg-pista/10 px-3 py-2 text-sm">
+      <div className="min-w-0 flex-1 break-words">
         <p>
           <span aria-hidden="true">{DEPORTES[a.deporte].emoji}</span> <b>{nombreActividad(a)}</b>
           <span className="text-texto-2"> · {partes.join(' · ')}</span>
@@ -27,8 +42,8 @@ export function ChipExtra({ a, onBorrar }: { a: ActividadExtra; onBorrar?: () =>
         {a.comentario && <p className="text-texto-2">{a.comentario}</p>}
       </div>
       {onBorrar && (
-        <button type="button" className="shrink-0 text-xs font-semibold text-texto-2 hover:text-mal" onClick={onBorrar} aria-label={`Borrar ${nombreActividad(a)}`}>
-          Borrar
+        <button type="button" className="-my-1 -mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-xl text-texto-2 hover:text-mal" onClick={onBorrar} aria-label={`Borrar ${nombreActividad(a)}`} title="Borrar">
+          <Icono n="borrar" tam={18} />
         </button>
       )}
     </div>
@@ -64,9 +79,25 @@ export function FormExtra({
   const [comentario, setComentario] = useState('')
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const [guardado, setGuardado] = useState(false)
+
+  useEffect(() => {
+    if (!guardado) return
+    const t = window.setTimeout(() => setGuardado(false), 3000)
+    return () => window.clearTimeout(t)
+  }, [guardado])
+
+  // Tocar afuera, ✕ o "atrás" no descarta lo escrito sin preguntar.
+  function intentarCerrar() {
+    const escrito = [nombre, minutos, ritmo, distancia, fc, kcal, comentario].some((x) => x.trim()) || sensacion !== null
+    if (escrito && !window.confirm('¿Descartar lo que escribiste?')) return false
+    onCerrar()
+    return true
+  }
 
   useEffect(() => {
     if (!abierta) return
+    setGuardado(false)
     setDia(fecha)
     setDeporte(deporteInicial)
     setRitmo('')
@@ -95,6 +126,7 @@ export function FormExtra({
   async function guardar() {
     setError('')
     if (!deporte) return setError('Elegí la actividad.')
+    if (esCarrera && minutos.trim() && !segC) return setError('Revisá el tiempo, por ejemplo 45:30 (los segundos van hasta 59).')
     if (deporte === 'otro' && !nombre.trim()) return setError('Escribí qué actividad hiciste.')
     let min = esCarrera ? (segC ?? calc.seg ?? 0) / 60 : leerNumero(minutos)
     if (esCarrera && ritmo.trim() && !ritC) return setError('El ritmo va como minutos:segundos, por ejemplo 5:30.')
@@ -130,6 +162,8 @@ export function FormExtra({
           ? 'Falta actualizar la base de datos para cargar carreras. Avisale a tu entrenador.'
           : mensajeError(error),
       )
+    setGuardado(true)
+    window.dispatchEvent(new Event(EXTRA_GUARDADA))
     onListo()
     onCerrar()
   }
@@ -137,23 +171,34 @@ export function FormExtra({
   const dias = Array.from({ length: 7 }, (_, i) => sumarDias(hoy, -i))
 
   return (
-    <Hoja titulo={esCarrera ? '🏃 Carrera / trote' : 'Actividad extra'} abierta={abierta} onCerrar={onCerrar}>
+    <>
+    {guardado &&
+      createPortal(
+        <p role="status" className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+6rem)] z-50 mx-auto flex max-w-sm items-center justify-center gap-2 rounded-2xl bg-ok px-4 py-3 text-center font-semibold text-sobre-ok shadow-lg">
+          <Icono n="ok" /> Guardado
+        </p>,
+        document.getElementById('root') ?? document.body, // fuera de #root se oculta (ver index.css)
+      )}
+    <Hoja titulo={esCarrera ? 'Carrera / trote' : 'Actividad extra'} abierta={abierta} onCerrar={intentarCerrar}>
       <p className="-mt-2 text-sm text-texto-2">Algo que hiciste además de tu plan. Tu entrenador lo ve en tu semana.</p>
       <div>
         <p className="mb-1 text-sm font-semibold">¿Qué hiciste?</p>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-4 gap-1.5 md:gap-2">
           {(Object.keys(DEPORTES) as Deporte[]).map((d) => (
             <button
               key={d}
               type="button"
               aria-pressed={deporte === d}
-              onClick={() => setDeporte(d)}
-              className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl border-2 p-1 text-center ${deporte === d ? 'border-azul bg-azul/10' : 'border-borde bg-superficie'}`}
+              onClick={() => {
+                if ((d === 'carrera') !== esCarrera) setMinutos('')
+                setDeporte(d)
+              }}
+              className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl border-2 p-1 text-center ${deporte === d ? 'border-azul bg-suave text-azul' : 'border-borde bg-superficie'}`}
             >
               <span className="text-2xl" aria-hidden="true">
                 {DEPORTES[d].emoji}
               </span>
-              <span className="text-[0.6rem] font-semibold leading-tight">{DEPORTES[d].nombre}</span>
+              <span className="text-xs font-semibold leading-tight">{DEPORTES[d].nombre}</span>
             </button>
           ))}
         </div>
@@ -167,18 +212,18 @@ export function FormExtra({
       />
       {esCarrera ? (
         <>
-          <div className="grid grid-cols-3 gap-2">
-            <Campo id="ex-tiempo" label="Tiempo" inputMode="numeric" placeholder={calc.seg ? formatoDuracion(calc.seg) : '45:30'} value={minutos} onChange={(e) => setMinutos(e.target.value.replace(/[^\d:]/g, '').slice(0, 8))} />
+          <div className="grid grid-cols-3 items-start gap-2 max-sm:[&_label]:flex max-sm:[&_label]:min-h-10 max-sm:[&_label]:items-end">
+            <Campo id="ex-tiempo" label="Tiempo" inputMode="numeric" placeholder={calc.seg ? formatoDuracion(calc.seg) : '45:30'} value={minutos} onChange={(e) => setMinutos(tipearDuracion(e.target.value))} />
             <Campo id="ex-km" label="Distancia (km)" inputMode="decimal" placeholder={calc.km ? String(calc.km).replace('.', ',') : '8'} value={distancia} onChange={(e) => setDistancia(e.target.value)} />
-            <Campo id="ex-ritmo" label="Ritmo /km" inputMode="numeric" placeholder={calc.ritmo ? formatoRitmo(calc.ritmo) : '5:30'} value={ritmo} onChange={(e) => setRitmo(e.target.value.replace(/[^\d:]/g, '').slice(0, 5))} />
+            <Campo id="ex-ritmo" label="Ritmo /km" inputMode="numeric" placeholder={calc.ritmo ? formatoRitmo(calc.ritmo) : '5:30'} value={ritmo} onChange={(e) => setRitmo(tipearDuracion(e.target.value.replace(/\D/g, '').slice(0, 4)))} />
           </div>
           <p className="-mt-2 text-xs text-texto-2">
             Tiempo como 45:30 o 1:05:00. Con dos datos calculamos el tercero
             {calc.ritmo ? <b className="text-tinta"> · ritmo {formatoRitmo(calc.ritmo)} /km</b> : calc.km ? <b className="text-tinta"> · {String(calc.km).replace('.', ',')} km</b> : calc.seg ? <b className="text-tinta"> · {formatoDuracion(calc.seg)}</b> : '.'}
           </p>
-          <div className="grid grid-cols-2 gap-3">
-            <Campo id="ex-fc" label="❤️ Pulsaciones prom." inputMode="numeric" placeholder="150" value={fc} onChange={(e) => setFc(e.target.value.replace(/\D/g, ''))} />
-            <Campo id="ex-kcal" label="🔥 Calorías (opcional)" inputMode="numeric" placeholder="del reloj" value={kcal} onChange={(e) => setKcal(e.target.value.replace(/\D/g, '').slice(0, 5))} />
+          <div className="grid grid-cols-2 items-start gap-3">
+            <Campo id="ex-fc" label="Pulsaciones prom." inputMode="numeric" placeholder="150" value={fc} onChange={(e) => setFc(e.target.value.replace(/\D/g, ''))} />
+            <Campo id="ex-kcal" label="Calorías (opcional)" inputMode="numeric" placeholder="del reloj" value={kcal} onChange={(e) => setKcal(e.target.value.replace(/\D/g, '').slice(0, 5))} />
           </div>
         </>
       ) : (
@@ -188,7 +233,7 @@ export function FormExtra({
           <Campo id="ex-dist" label={`Distancia (${unidad})`} inputMode="decimal" placeholder={unidad === 'm' ? '1500' : ''} value={distancia} onChange={(e) => setDistancia(e.target.value)} />
         )}
         <Campo id="ex-fc" label="Pulso prom. (opcional)" inputMode="numeric" value={fc} onChange={(e) => setFc(e.target.value.replace(/\D/g, ''))} />
-        <Campo id="ex-kcal" label="🔥 Calorías (opcional)" inputMode="numeric" placeholder="del reloj" value={kcal} onChange={(e) => setKcal(e.target.value.replace(/\D/g, '').slice(0, 5))} />
+        <Campo id="ex-kcal" label="Calorías (opcional)" inputMode="numeric" placeholder="del reloj" value={kcal} onChange={(e) => setKcal(e.target.value.replace(/\D/g, '').slice(0, 5))} />
       </div>
       )}
       <p className="-mt-2 text-xs text-texto-2">Si no las sabés, dejalo vacío: las estimamos con tu peso y la duración.</p>
@@ -199,5 +244,6 @@ export function FormExtra({
         {guardando ? 'Guardando…' : 'Guardar actividad'}
       </Boton>
     </Hoja>
+    </>
   )
 }

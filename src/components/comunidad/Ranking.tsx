@@ -9,9 +9,9 @@ import { Avatar, Cargando, Pestanas, SelectorPeriodo, Tarjeta, Vacio } from '../
 
 type Criterio = 'km' | 'sesiones' | 'dias'
 const CRITERIOS: { valor: Criterio; texto: string }[] = [
-  { valor: 'km', texto: '📏 Km' },
-  { valor: 'sesiones', texto: '🏃 Sesiones' },
-  { valor: 'dias', texto: '📅 Constancia' },
+  { valor: 'km', texto: 'Km' },
+  { valor: 'sesiones', texto: 'Sesiones' },
+  { valor: 'dias', texto: 'Constancia' },
 ]
 const MEDALLAS = ['🥇', '🥈', '🥉']
 const valorDe = (f: FilaRanking, c: Criterio) => (c === 'km' ? Number(f.km) : c === 'sesiones' ? f.sesiones : f.dias)
@@ -20,9 +20,9 @@ const textoDe = (f: FilaRanking, c: Criterio) => (c === 'km' ? `${formatoKm(Numb
 /** Podio animado: el 2.º, el 1.º y el 3.º suben uno tras otro. */
 function Podio({ filas, texto }: { filas: FilaRanking[]; texto: (f: FilaRanking) => string }) {
   const lugares = [
-    { f: filas[1], puesto: 2, alto: 'h-24', color: 'linear-gradient(180deg,#D7DEEA,#8E9BB3)', retraso: '0.15s' },
-    { f: filas[0], puesto: 1, alto: 'h-32', color: 'linear-gradient(180deg,#FFE08A,#E3A21A)', retraso: '0.35s' },
-    { f: filas[2], puesto: 3, alto: 'h-16', color: 'linear-gradient(180deg,#F2B48A,#B8692E)', retraso: '0s' },
+    { f: filas[1], puesto: 2, alto: 'h-24', color: '#B9C3D6', retraso: '0.15s' },
+    { f: filas[0], puesto: 1, alto: 'h-32', color: '#F2B544', retraso: '0.35s' },
+    { f: filas[2], puesto: 3, alto: 'h-16', color: '#D9915C', retraso: '0s' },
   ]
   return (
     <div className="flex items-end justify-center gap-2 rounded-3xl border border-borde bg-superficie px-3 pb-0 pt-4" aria-label="Podio del mes">
@@ -32,26 +32,21 @@ function Podio({ filas, texto }: { filas: FilaRanking[]; texto: (f: FilaRanking)
             <>
               <div className="relative mb-1 animate-pop" style={{ animationDelay: `calc(${retraso} + 0.35s)` }}>
                 <Avatar url={f.avatar_url} nombre={f.nombre} tam={puesto === 1 ? 58 : 46} className={puesto === 1 ? 'ring-4 ring-[#F2B544]' : 'ring-2 ring-borde'} />
-                {puesto === 1 && (
-                  <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-2xl" aria-hidden="true">
-                    👑
-                  </span>
-                )}
               </div>
               <p className={`w-full truncate text-center text-sm font-semibold ${f.es_yo ? 'text-azul' : ''}`}>
                 {f.nombre.split(' ')[0]}
                 {f.es_yo ? ' (vos)' : ''}
               </p>
-              <p className="mb-1 font-mono text-xs text-texto-2">{texto(f)}</p>
+              <p className="mb-1 text-sm text-texto-2">{texto(f)}</p>
             </>
           ) : (
             <div className="h-20" />
           )}
           <div
-            className={`flex w-full origin-bottom items-start justify-center rounded-t-2xl pt-1 font-titulo text-2xl font-black text-[#1B1300] ${alto}`}
+            className={`flex w-full origin-bottom items-start justify-center rounded-t-xl pt-1 font-titulo text-2xl font-bold text-[#1B1300] ${alto}`}
             style={{ background: f ? color : 'var(--color-borde)', animation: `subir 0.6s cubic-bezier(.2,.9,.3,1.2) ${retraso} both` }}
           >
-            {f ? MEDALLAS[puesto - 1] : ''}
+            {f ? puesto : ''}
           </div>
         </div>
       ))}
@@ -92,6 +87,8 @@ export function Ranking({ modo }: { modo: 'alumno' | 'entrenador' }) {
   }
 
   return (
+    <div className="@container">
+    <div className="grid items-start gap-3 @3xl:grid-cols-2 @3xl:gap-4 [&>*]:min-w-0">
     <div className="flex flex-col gap-3">
       <SelectorPeriodo
         texto={titulo}
@@ -107,32 +104,34 @@ export function Ranking({ modo }: { modo: 'alumno' | 'entrenador' }) {
             {yo.visible ? (
               <>
                 <p className="text-sm text-texto-2">Tu puesto</p>
-                <p className="font-titulo text-3xl font-extrabold text-azul">{miPuesto ? `#${miPuesto}` : '—'}</p>
+                <p className="font-titulo text-3xl font-bold text-azul">{miPuesto ? `#${miPuesto}` : '—'}</p>
               </>
             ) : (
               <p className="text-sm text-texto-2">No aparecés en el ranking. Tus datos los ves solo vos.</p>
             )}
           </div>
-          <label className="flex items-center gap-2 text-sm font-semibold">
+          <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
             <input type="checkbox" className="h-5 w-5 accent-[var(--color-azul)]" checked={yo.visible} onChange={(e) => cambiarVisible(e.target.checked)} />
             Aparecer
           </label>
         </Tarjeta>
       )}
 
+      {filas !== null && ordenadas.length > 0 && <Podio key={`${mes}-${criterio}`} filas={ordenadas.slice(0, 3)} texto={(f) => textoDe(f, criterio)} />}
+    </div>
+    <div className="flex flex-col gap-3">
       {filas === null ? (
         <Cargando />
       ) : ordenadas.length === 0 ? (
         <Vacio>Todavía nadie registró sesiones este mes.</Vacio>
       ) : (
         <>
-        <Podio key={`${mes}-${criterio}`} filas={ordenadas.slice(0, 3)} texto={(f) => textoDe(f, criterio)} />
         {ordenadas.length > 3 && (
-        <Tarjeta className="p-0">
+        <Tarjeta className="!p-0">
           <ol className="divide-y divide-borde">
             {ordenadas.map((f, i) => i < 3 ? null : (
               <li key={f.alumno_id} className={`flex items-center gap-3 px-3 py-2.5 ${f.es_yo ? 'bg-azul/10' : ''} ${!f.visible ? 'opacity-50' : ''}`}>
-                <span className="w-8 shrink-0 text-center font-titulo text-lg font-extrabold">{MEDALLAS[i] ?? i + 1}</span>
+                <span className="w-8 shrink-0 text-center font-titulo text-lg font-bold">{i + 1}</span>
                 <Avatar url={f.avatar_url} nombre={f.nombre} tam={36} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">
@@ -157,7 +156,7 @@ export function Ranking({ modo }: { modo: 'alumno' | 'entrenador' }) {
         <BotonCompartir
           className="w-full"
           nombreArchivo={`rivero-mi-puesto-${mes.slice(0, 7)}.png`}
-          etiqueta="📤 Compartir mi puesto"
+          etiqueta="Compartir mi puesto"
           generar={(estilo) =>
             tarjetaLogro({
               estilo,
@@ -175,14 +174,14 @@ export function Ranking({ modo }: { modo: 'alumno' | 'entrenador' }) {
         <BotonCompartir
           className="w-full"
           nombreArchivo={`rivero-ranking-${mes.slice(0, 7)}.png`}
-          etiqueta="📤 Compartir el ranking"
+          etiqueta="Compartir el ranking"
           generar={(estilo) =>
             tarjetaLista({
               estilo,
               nombre: 'Equipo Rivero',
               titulo: 'Ranking del mes',
               subtitulo: titulo,
-              destacado: CRITERIOS.find((c) => c.valor === criterio)!.texto.slice(3),
+              destacado: CRITERIOS.find((c) => c.valor === criterio)!.texto,
               filas: ordenadas
                 .filter((f) => f.visible)
                 .slice(0, 8)
@@ -191,7 +190,9 @@ export function Ranking({ modo }: { modo: 'alumno' | 'entrenador' }) {
           }
         />
       )}
-      <p className="text-center text-xs text-texto-2">Constancia = días distintos con al menos una sesión registrada.</p>
+      <p className="text-center text-sm text-texto-2">Constancia = días distintos con al menos una sesión registrada.</p>
+    </div>
+    </div>
     </div>
   )
 }

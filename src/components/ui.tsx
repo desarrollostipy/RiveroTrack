@@ -9,14 +9,16 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react'
+import { createPortal } from 'react-dom'
+import { Icono } from './Iconos'
 
 type Variante = 'primario' | 'oscuro' | 'borde' | 'peligro' | 'texto'
 
 const ESTILOS: Record<Variante, string> = {
   primario: 'boton-accion',
-  oscuro: 'bg-marino text-white hover:bg-marino/90',
-  borde: 'border border-borde bg-superficie text-tinta hover:border-azul/50',
-  peligro: 'border border-mal/30 bg-superficie text-mal hover:bg-mal/5',
+  oscuro: 'bg-suave text-tinta hover:text-azul',
+  borde: 'border border-borde bg-superficie text-tinta hover:border-azul hover:text-azul',
+  peligro: 'bg-mal/12 text-mal hover:bg-mal/20',
   texto: 'text-azul hover:bg-azul/10',
 }
 
@@ -99,7 +101,8 @@ export function lanzarConfeti(cantidad = 70) {
     p.style.setProperty('--r', `${360 + Math.random() * 720}deg`)
     p.style.setProperty('--dur', `${1.8 + Math.random() * 1.6}s`)
     p.style.animationDelay = `${Math.random() * 0.4}s`
-    document.body.appendChild(p)
+    // Dentro de #root: lo que cuelga de <body> se oculta (ver index.css).
+    ;(document.getElementById('root') ?? document.body).appendChild(p)
     setTimeout(() => p.remove(), 4200)
   }
   navigator.vibrate?.([30, 40, 30])
@@ -114,21 +117,26 @@ export function Boton({
   return (
     <button
       type={type}
-      className={`min-h-11 rounded-2xl px-4 font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${ESTILOS[variante]} ${className}`}
+      className={`min-h-11 rounded-xl px-4 font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${ESTILOS[variante]} ${className}`}
       {...props}
     />
   )
 }
 
-const ESTILO_CAMPO = 'min-h-11 w-full rounded-xl border border-borde bg-superficie px-3 text-base'
+const ESTILO_CAMPO = 'min-h-12 w-full rounded-xl border-[1.5px] border-borde bg-superficie px-3 text-base'
 
-function Envoltura({ label, id, ayuda, className = '', children }: { label: string; id: string; ayuda?: string; className?: string; children: ReactNode }) {
+function Envoltura({ label, id, ayuda, error, className = '', children }: { label: string; id: string; ayuda?: string; error?: string; className?: string; children: ReactNode }) {
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
       {children}
+      {error && (
+        <p id={`${id}-error`} className="text-sm font-medium text-mal">
+          {error}
+        </p>
+      )}
       {ayuda && (
         <p id={`${id}-ayuda`} className="text-sm text-texto-2">
           {ayuda}
@@ -140,10 +148,11 @@ function Envoltura({ label, id, ayuda, className = '', children }: { label: stri
 
 type ConLabel = { label: string; id: string; ayuda?: string }
 
-export function Campo({ label, id, ayuda, className = '', ...props }: InputHTMLAttributes<HTMLInputElement> & ConLabel) {
+export function Campo({ label, id, ayuda, error, className = '', ...props }: InputHTMLAttributes<HTMLInputElement> & ConLabel & { error?: string }) {
+  const describe = [error && `${id}-error`, ayuda && `${id}-ayuda`].filter(Boolean).join(' ')
   return (
-    <Envoltura label={label} id={id} ayuda={ayuda} className={className}>
-      <input id={id} className={ESTILO_CAMPO} aria-describedby={ayuda ? `${id}-ayuda` : undefined} {...props} />
+    <Envoltura label={label} id={id} ayuda={ayuda} error={error} className={className}>
+      <input id={id} className={error ? `${ESTILO_CAMPO} !border-mal` : ESTILO_CAMPO} aria-invalid={error ? true : undefined} aria-describedby={describe || undefined} {...props} />
     </Envoltura>
   )
 }
@@ -192,8 +201,8 @@ export function Opciones<T extends string | number>({
               type="button"
               aria-pressed={activo}
               onClick={() => onChange(o.valor)}
-              className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${
-                activo ? `border-transparent ${o.color ? 'text-white' : 'boton-accion'}` : 'border-borde bg-superficie text-tinta hover:border-azul/50'
+              className={`min-h-11 rounded-lg border px-3.5 text-sm font-semibold ${
+                activo ? (o.color ? 'border-transparent text-white' : 'border-azul bg-suave text-azul') : 'border-borde bg-superficie text-tinta hover:border-azul'
               }`}
               style={activo && o.color ? { background: o.color } : undefined}
             >
@@ -207,13 +216,13 @@ export function Opciones<T extends string | number>({
 }
 
 export function Tarjeta({ className = '', ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={`rounded-3xl border border-borde bg-superficie p-4 shadow-[0_12px_32px_-24px_rgba(0,0,0,0.6)] ${className}`} {...props} />
+  return <div className={`rounded-3xl border border-borde bg-superficie p-4 shadow-[0_1px_2px_rgb(7_26_61/0.05),0_10px_28px_-18px_rgb(7_26_61/0.28)] md:p-5 ${className}`} {...props} />
 }
 
 export function Titulo({ children, accion }: { children: ReactNode; accion?: ReactNode }) {
   return (
     <div className="mb-2 flex items-center justify-between gap-2">
-      <h2 className="font-titulo text-lg font-extrabold tracking-tight">{children}</h2>
+      <h2 className="font-titulo text-[1.06rem] font-bold leading-tight">{children}</h2>
       {accion}
     </div>
   )
@@ -240,29 +249,29 @@ export function MensajeOk({ children }: { children?: ReactNode }) {
 /** Tipo de sesión con su color. */
 export function EtiquetaTipo({ nombre, color }: { nombre: string; color: string }) {
   return (
-    <span className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold text-white" style={{ background: color }}>
+    <span className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold text-white" style={{ background: `color-mix(in oklab, ${color} 74%, #071A3D)` }}>
       {nombre}
     </span>
   )
 }
 
 const SEMAFORO = {
-  cumplio: { texto: 'Cumplió', clase: 'bg-ok text-sobre-ok' },
-  parcial: { texto: 'Parcial', clase: 'bg-parcial text-[#0B1B3A]' },
-  no_cumplio: { texto: 'No cumplió', clase: 'bg-mal text-sobre-mal' },
+  cumplio: { texto: 'Cumplió', clase: 'bg-ok/12 text-ok' },
+  parcial: { texto: 'Parcial', clase: 'bg-parcial/20 text-parcial-tinta' },
+  no_cumplio: { texto: 'No cumplió', clase: 'bg-mal/12 text-mal' },
 } as const
 
 export function Semaforo({ resultado }: { resultado: keyof typeof SEMAFORO }) {
   const s = SEMAFORO[resultado]
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${s.clase}`}>● {s.texto}</span>
+  return <span className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-sm font-semibold ${s.clase}`}>{s.texto}</span>
 }
 
 export function Indicador({ valor, texto, tono = 'normal' }: { valor: ReactNode; texto: string; tono?: 'normal' | 'ok' | 'mal' | 'azul' }) {
   const color = { normal: 'text-tinta', ok: 'text-ok', mal: 'text-mal', azul: 'text-azul' }[tono]
   return (
     <div className="rounded-3xl border border-borde bg-superficie p-3">
-      <p className={`font-titulo text-3xl font-extrabold tracking-tight ${color}`}>{typeof valor === 'number' ? <Numero valor={valor} /> : valor}</p>
-      <p className="text-xs text-texto-2">{texto}</p>
+      <p className={`font-titulo text-[1.7rem] font-bold leading-tight ${color}`}>{typeof valor === 'number' ? <Numero valor={valor} /> : valor}</p>
+      <p className="text-sm text-texto-2">{texto}</p>
     </div>
   )
 }
@@ -278,7 +287,7 @@ export function Pestanas<T extends string>({ opciones, valor, onChange }: { opci
           type="button"
           aria-selected={o.valor === valor}
           onClick={() => onChange(o.valor)}
-          className={`min-h-11 min-w-0 flex-1 whitespace-nowrap rounded-xl px-1 text-[0.8rem] font-semibold tracking-tight ${o.valor === valor ? 'bg-tinta text-fondo shadow-sm' : 'text-texto-2'}`}
+          className={`min-h-11 min-w-0 flex-1 whitespace-nowrap rounded-xl px-1 text-[0.8rem] font-semibold tracking-tight md:text-[0.95rem] ${o.valor === valor ? 'bg-azul text-sobre-azul' : 'text-texto-2 hover:text-tinta'}`}
         >
           {o.texto}
         </button>
@@ -288,7 +297,8 @@ export function Pestanas<T extends string>({ opciones, valor, onChange }: { opci
 }
 
 /** Panel inferior (formulario sobre la pantalla). */
-export function Hoja({ titulo, abierta, onCerrar, children }: { titulo: string; abierta: boolean; onCerrar: () => void; children: ReactNode }) {
+/** onCerrar puede devolver false para quedar abierto (por ejemplo, si no se confirma descartar lo escrito). */
+export function Hoja({ titulo, abierta, onCerrar, children }: { titulo: string; abierta: boolean; onCerrar: () => void | boolean; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null)
   const cerrar = useRef(onCerrar)
   cerrar.current = onCerrar
@@ -319,7 +329,11 @@ export function Hoja({ titulo, abierta, onCerrar, children }: { titulo: string; 
     window.history.pushState({ ...(window.history.state ?? {}), hoja: true }, '')
     const atras = () => {
       porAtras = true
-      cerrar.current()
+      if (cerrar.current() === false) {
+        // Se queda abierto: se repone la entrada que consumió "atrás".
+        porAtras = false
+        window.history.pushState({ ...(window.history.state ?? {}), hoja: true }, '')
+      }
     }
     window.addEventListener('popstate', atras)
     return () => {
@@ -332,8 +346,8 @@ export function Hoja({ titulo, abierta, onCerrar, children }: { titulo: string; 
     }
   }, [abierta])
   if (!abierta) return null
-  return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/55 backdrop-blur-sm" onClick={onCerrar}>
+  return createPortal(
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-[#040E24]/60 md:items-center md:p-6" onClick={onCerrar}>
       <div
         ref={panel}
         tabIndex={-1}
@@ -341,18 +355,20 @@ export function Hoja({ titulo, abierta, onCerrar, children }: { titulo: string; 
         aria-modal="true"
         aria-label={titulo}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90dvh] w-full max-w-xl animate-entrar overflow-y-auto rounded-t-[2rem] border-t border-borde bg-fondo px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-2 outline-none"
+        className="max-h-[90dvh] w-full max-w-xl animate-entrar overflow-y-auto rounded-t-3xl border-t border-borde bg-fondo px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-2 outline-none md:rounded-3xl md:border md:px-6 md:pb-6 md:pt-5"
       >
-        <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-texto-2/40" aria-hidden="true" />
+        <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-texto-2/40 md:hidden" aria-hidden="true" />
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-titulo text-xl font-extrabold">{titulo}</h2>
+          <h2 className="font-titulo text-xl font-bold">{titulo}</h2>
           <Boton variante="texto" onClick={onCerrar} aria-label="Cerrar">
-            ✕
+            <Icono n="cerrar" />
           </Boton>
         </div>
         <div className="flex flex-col gap-3">{children}</div>
       </div>
-    </div>
+    </div>,
+    // Dentro de #root: lo que cuelga directo de <body> se oculta (carteles de Netlify, ver index.css).
+    document.getElementById('root') ?? document.body,
   )
 }
 
@@ -361,14 +377,14 @@ export function SelectorPeriodo({ texto, onAnterior, onSiguiente, detalle }: { t
   return (
     <div className="flex items-center justify-between rounded-2xl border border-borde bg-superficie">
       <button type="button" onClick={onAnterior} aria-label="Anterior" className="min-h-11 min-w-11 rounded-l-2xl text-xl font-bold text-azul hover:bg-fondo">
-        ‹
+        <Icono n="izquierda" className="mx-auto" />
       </button>
       <div className="text-center">
         <p className="font-semibold">{texto}</p>
         {detalle && <div className="text-xs text-texto-2">{detalle}</div>}
       </div>
       <button type="button" onClick={onSiguiente} aria-label="Siguiente" className="min-h-11 min-w-11 rounded-r-2xl text-xl font-bold text-azul hover:bg-fondo">
-        ›
+        <Icono n="derecha" className="mx-auto" />
       </button>
     </div>
   )
@@ -408,7 +424,7 @@ export function Avatar({ url, nombre, tam = 44, className = '' }: { url?: string
   ) : (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-azul font-titulo font-extrabold text-sobre-azul ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-suave font-bold text-azul ${className}`}
       style={{ width: tam, height: tam, fontSize: tam * 0.38 }}
     >
       {iniciales}
@@ -468,9 +484,7 @@ export function SinConexion({ onReintentar }: { onReintentar: () => unknown }) {
   const [probando, setProbando] = useState(false)
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-4 px-4 text-center">
-      <p className="text-5xl" aria-hidden="true">
-        📶
-      </p>
+      <Icono n="sinSenal" tam={44} className="text-mal" />
       <h1 className="font-titulo text-2xl font-extrabold">Sin conexión</h1>
       <p className="text-texto-2">No pudimos conectarnos. Revisá tus datos o el wifi y probá de nuevo.</p>
       <Boton
@@ -487,6 +501,31 @@ export function SinConexion({ onReintentar }: { onReintentar: () => unknown }) {
     </main>
   )
 }
+/** Aviso dentro de una pantalla cuando no se pudo traer algo, con su botón Reintentar. */
+export function AvisoReintentar({ children, onReintentar }: { children: ReactNode; onReintentar: () => unknown }) {
+  const [probando, setProbando] = useState(false)
+  return (
+    <div role="alert" className="flex items-center justify-between gap-2 rounded-2xl border border-borde bg-superficie px-3 py-2 text-sm">
+      <p className="flex items-center gap-2.5">
+        <Icono n="sinSenal" className="text-mal" />
+        <span>{children}</span>
+      </p>
+      <Boton
+        variante="borde"
+        className="shrink-0"
+        disabled={probando}
+        onClick={async () => {
+          setProbando(true)
+          await onReintentar()
+          setProbando(false)
+        }}
+      >
+        {probando ? 'Probando…' : 'Reintentar'}
+      </Boton>
+    </div>
+  )
+}
+
 /** Franja arriba cuando el celular se queda sin internet: así nadie carga algo creyendo que se guardó. */
 export function AvisoSinRed() {
   const [enLinea, setEnLinea] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
@@ -503,7 +542,7 @@ export function AvisoSinRed() {
   if (enLinea) return null
   return (
     <p role="status" className="fixed inset-x-0 top-0 z-50 bg-mal px-4 pb-1.5 pt-[max(env(safe-area-inset-top),0.375rem)] text-center text-sm font-semibold text-sobre-mal">
-      📶 Sin internet: lo que cargues ahora no se va a guardar.
+      Sin internet: lo que cargues ahora no se va a guardar.
     </p>
   )
 }

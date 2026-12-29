@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { mensajeError } from '../../lib/consultas'
 import type { FichaMedica as Ficha } from '../../lib/salud'
 import { AreaTexto, Boton, Campo, MensajeError, MensajeOk, Opciones, Tarjeta, Titulo } from '../ui'
+import { Icono } from '../Iconos'
 
 const GRUPOS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const
 const VACIA = (alumnoId: string): Ficha => ({
@@ -56,16 +57,15 @@ export function FichaMedica({ alumnoId }: { alumnoId: string }) {
             </Boton>
           }
         >
-          🆘 Ficha médica
+          <span className="flex items-center gap-2">
+            <Icono n="emergencia" className="text-mal" /> Ficha médica
+          </span>
         </Titulo>
         <MensajeOk>{ok}</MensajeOk>
         {ficha.contacto_telefono ? (
           <a href={telLink(ficha.contacto_telefono)} className="mb-3 flex items-center gap-3 rounded-2xl bg-mal/10 p-3 text-mal">
-            <span className="text-2xl" aria-hidden="true">
-              📞
-            </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold uppercase">Contacto de emergencia</span>
+              <span className="block text-sm font-semibold">Contacto de emergencia</span>
               <span className="block font-semibold text-tinta">
                 {ficha.contacto_nombre}
                 {ficha.contacto_relacion ? ` (${ficha.contacto_relacion})` : ''}
@@ -75,7 +75,9 @@ export function FichaMedica({ alumnoId }: { alumnoId: string }) {
             <span className="rounded-xl bg-mal px-3 py-2 text-sm font-semibold text-sobre-mal">Llamar</span>
           </a>
         ) : (
-          <p className="mb-3 rounded-xl bg-parcial/20 p-3 text-sm">⚠️ Falta el contacto de emergencia.</p>
+          <p className="mb-3 flex items-center gap-2 rounded-xl bg-parcial/20 p-3 text-sm">
+            <Icono n="alerta" tam={18} className="text-parcial-tinta" /> Falta el contacto de emergencia.
+          </p>
         )}
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
           <div>
@@ -104,15 +106,19 @@ export function FichaMedica({ alumnoId }: { alumnoId: string }) {
 
   return (
     <Tarjeta>
-      <Titulo>🆘 Ficha médica</Titulo>
+      <Titulo>
+        <span className="flex items-center gap-2">
+          <Icono n="emergencia" className="text-mal" /> Ficha médica
+        </span>
+      </Titulo>
       {vacia && <p className="-mt-1 mb-3 text-sm text-texto-2">Solo la ve tu entrenador. Sirve si pasa algo durante un entrenamiento.</p>}
       <div className="flex flex-col gap-3">
         <p className="font-semibold">Contacto de emergencia</p>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 items-start gap-2 md:grid-cols-3">
           <Campo id="fm-cn" label="Nombre" value={ficha.contacto_nombre ?? ''} maxLength={80} onChange={(e) => cambiar('contacto_nombre', e.target.value)} />
           <Campo id="fm-cr" label="Relación" placeholder="Mamá, pareja…" value={ficha.contacto_relacion ?? ''} maxLength={40} onChange={(e) => cambiar('contacto_relacion', e.target.value)} />
+        <Campo className="col-span-2 md:col-span-1" id="fm-ct" label="Teléfono" inputMode="tel" placeholder="0981 123 456" value={ficha.contacto_telefono ?? ''} maxLength={30} onChange={(e) => cambiar('contacto_telefono', e.target.value)} />
         </div>
-        <Campo id="fm-ct" label="Teléfono" inputMode="tel" placeholder="0981 123 456" value={ficha.contacto_telefono ?? ''} maxLength={30} onChange={(e) => cambiar('contacto_telefono', e.target.value)} />
         <p className="mt-1 font-semibold">Datos médicos</p>
         <Opciones label="Grupo sanguíneo" valor={ficha.grupo_sanguineo} onChange={(v) => cambiar('grupo_sanguineo', v)} opciones={GRUPOS.map((g) => ({ valor: g, texto: g }))} />
         <Campo id="fm-seg" label="Seguro médico o prepaga" value={ficha.seguro_medico ?? ''} maxLength={100} onChange={(e) => cambiar('seguro_medico', e.target.value)} />

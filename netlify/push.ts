@@ -18,20 +18,26 @@ export function pushListo() {
 }
 
 /** Manda la notificación a todos los celulares suscriptos de esas personas. */
-export async function enviarA(db: SupabaseClient, profileIds: string[], contenido: Contenido) {
+export async function enviarA(db: SupabaseClient, profileIds: string[], contenido: Contenido, cuenta?: { fallidas: number }) {
   const ids = [...new Set(profileIds.filter(Boolean))]
   if (!ids.length || !pushListo()) return 0
-  const { data } = await db.from('push_suscripciones').select('endpoint, p256dh, auth').in('profile_id', ids)
+  const { data, error } = await db.from('push_suscripciones').select('endpoint, p256dh, auth').in('profile_id', ids)
+  if (error) throw new Error(`push_suscripciones: ${error.message}`)
   let enviadas = 0
   await Promise.all(
     (data ?? []).filter((s) => PUSH_CONOCIDO.test(s.endpoint)).map(async (s) => {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(contenido), { TTL: 60 * 60 * 24 })
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(contenido), { TTL: 60 * 60 * 24, timeout: 8000 })
         enviadas++
       } catch (e) {
         // Suscripción vencida o dada de baja: se borra.
         const codigo = (e as { statusCode?: number }).statusCode
         if (codigo === 404 || codigo === 410) await db.from('push_suscripciones').delete().eq('endpoint', s.endpoint)
+        else {
+          if (cuenta) cuenta.fallidas++
+          // Sin el endpoint ni el mensaje de error: identifican el celular.
+          console.warn('push: envío fallido', { codigo: codigo ?? 'sin respuesta' })
+        }
       }
     }),
   )

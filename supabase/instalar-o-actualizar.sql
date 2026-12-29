@@ -3,10 +3,15 @@
 --
 -- Pegar ENTERO en Supabase → SQL Editor → Run.
 -- Se puede correr las veces que haga falta: lo que ya existe no se toca
--- y lo que falta se crea. Incluye todo lo agregado después de la
--- instalación inicial (pagos, registro de alumnos, CI única, pulso,
--- competencias, velocidad, perfil y chat, fotos, herramientas, avisos,
--- salud y seguimiento, ranking, desafíos, eventos y mensajes).
+-- y lo que falta se crea.
+--
+-- OJO: es un ACTUALIZADOR. Arranca en la migración 07 (registrar_pago):
+-- en una base NUEVA primero hay que correr las migraciones 01 a 06 de
+-- supabase/migrations (tablas, seguridad, vistas y datos iniciales).
+-- Incluye todo lo agregado después: pagos, registro de alumnos, CI única,
+-- pulso, competencias, chat, fotos, herramientas, avisos, salud, ranking,
+-- desafíos, eventos, mensajes, pista, fartlek, aplausos, seguridad de
+-- miembros y km unificados.
 -- =====================================================================
 
 -- >>>>> 20261017000100_registrar_pago.sql
@@ -181,7 +186,8 @@ grant  execute on function public.aceptar_solicitud(uuid, text, integer, smallin
 alter table public.alumnos add column if not exists ci text check (ci ~ '^[0-9]{4,10}$');
 
 -- Completar con la CI de los que ya tienen acceso.
-update public.alumnos a set ci = p.ci from public.profiles p where p.id = a.profile_id and a.ci is null;
+update public.alumnos a set ci = p.ci from public.profiles p where p.id = a.profile_id and a.ci is null
+  and not exists (select 1 from public.alumnos x where x.ci = p.ci);
 
 create unique index if not exists alumnos_ci_unica on public.alumnos (ci) where ci is not null;
 
@@ -1784,3 +1790,1210 @@ alter table public.sesiones_registradas
 alter table public.sesiones_registradas
   add column if not exists pista_bloques jsonb
     check (pista_bloques is null or (jsonb_typeof(pista_bloques) = 'array' and octet_length(pista_bloques::text) <= 20000));
+
+
+
+-- >>>>> 20261111000100_pista_sin_reloj.sql
+-- =====================================================================
+-- Pista sin reloj: las recuperaciones trotadas (por ejemplo 200 m entre cada 400) suman km.
+-- Se guardan aparte para que no cambien el ritmo de las series.
+-- Se puede correr más de una vez sin problema.
+
+alter table public.sesiones_registradas
+  add column if not exists recuperacion_km numeric(5,2) check (recuperacion_km > 0);
+
+-- La vista semanal suma también las recuperaciones trotadas.
+create or replace view public.v_resumen_semanal
+with (security_invoker = true)
+as
+select
+  p.alumno_id,
+  p.semana_inicio,
+  p.estado,
+  coalesce(sum(public.km_planificados(sp.distancia_km, sp.duracion_min, sp.ritmo_min_seg, sp.ritmo_max_seg))
+           filter (where sp.tipo <> 'descanso'), 0)                          as km_plan,
+  coalesce(sum(coalesce(sr.distancia_km, 0) + coalesce(sr.calentamiento_km, 0) + coalesce(sr.afloje_km, 0) + coalesce(sr.recuperacion_km, 0))
+           filter (where sr.id is not null), 0)
+    + public.km_competencias_semana(p.alumno_id, p.semana_inicio)            as km_real,
+  count(sp.id) filter (where sp.tipo <> 'descanso')                          as sesiones_plan,
+  count(sr.id) filter (where sp.tipo <> 'descanso')                          as sesiones_hechas,
+  round(
+    100.0 * count(sr.id) filter (where sp.tipo <> 'descanso')
+    / nullif(count(sp.id) filter (where sp.tipo <> 'descanso'), 0)
+  )::int                                                                     as cumplimiento_pct,
+  round(
+    sum(sr.duracion_seg) filter (where sr.distancia_km > 0)
+    / nullif(sum(sr.distancia_km) filter (where sr.duracion_seg > 0), 0)
+  )::int                                                                     as ritmo_prom_seg,
+  round(avg(sr.fc_prom))::int                                                as fc_prom,
+  count(e.id) filter (where e.resultado = 'cumplio')                         as evaluaciones_ok
+from public.planes_semanales p
+left join public.sesiones_planificadas sp on sp.plan_id = p.id
+left join public.sesiones_registradas  sr on sr.sesion_planificada_id = sp.id
+left join public.evaluaciones          e  on e.sesion_planificada_id = sp.id
+group by p.id, p.alumno_id, p.semana_inicio, p.estado;
+
+revoke all on public.v_resumen_semanal from anon;
+grant select on public.v_resumen_semanal to authenticated;
+
+-- El ranking del mes también las suma (solo si ya existe la Etapa 2).
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'alumnos' and column_name = 'en_ranking') then
+    execute $f$
+      create or replace function public.ranking_mes(p_mes date)
+      returns table (alumno_id uuid, nombre text, avatar_url text, km numeric, sesiones integer, dias integer, es_yo boolean, visible boolean)
+      language sql stable security definer set search_path = ''
+      as $q$
+        select a.id, a.nombre, p.avatar_url,
+               coalesce(sum(coalesce(s.distancia_km, 0) + coalesce(s.calentamiento_km, 0) + coalesce(s.afloje_km, 0) + coalesce(s.recuperacion_km, 0)), 0)::numeric(8,2),
+               count(s.id)::integer,
+               count(distinct s.fecha)::integer,
+               a.profile_id is not distinct from auth.uid(),
+               a.en_ranking
+          from public.alumnos a
+          left join public.profiles p on p.id = a.profile_id
+          left join public.sesiones_registradas s
+                 on s.alumno_id = a.id
+                and s.fecha >= date_trunc('month', p_mes)::date
+                and s.fecha < (date_trunc('month', p_mes) + interval '1 month')::date
+         where auth.uid() is not null
+           and a.activo
+           and (a.en_ranking or a.profile_id = auth.uid() or public.es_entrenador())
+         group by a.id, a.nombre, p.avatar_url, a.profile_id, a.en_ranking;
+      $q$
+    $f$;
+  end if;
+end $$;
+
+
+
+-- >>>>> 20261111000200_carga_acumulada.sql
+-- =====================================================================
+-- Carga acumulada y descargas musculares (fisio, masaje).
+-- Cuenta los km corridos desde la última descarga y avisa cuando se pasa el límite
+-- que pone el entrenador para cada alumno (150 km si no puso ninguno).
+-- Se puede correr más de una vez sin problema.
+
+-- Por si todavía no se corrió el SQL de "pista sin reloj".
+alter table public.sesiones_registradas
+  add column if not exists recuperacion_km numeric(5,2) check (recuperacion_km > 0);
+
+-- Límite de km entre descargas, por alumno (lo pone el entrenador).
+alter table public.alumnos
+  add column if not exists km_descarga smallint check (km_descarga between 30 and 1000);
+
+-- Descargas hechas y recomendadas por el entrenador.
+create table if not exists public.descargas (
+  id         uuid primary key default gen_random_uuid(),
+  alumno_id  uuid not null default public.mi_alumno_id() references public.alumnos (id) on delete cascade,
+  fecha      date not null default public.hoy_py(),
+  estado     text not null default 'hecha' check (estado in ('hecha', 'recomendada')),
+  tipo       text check (tipo in ('fisio', 'masaje', 'otra')),
+  nota       text check (char_length(nota) <= 300),
+  km         numeric(7,1) check (km >= 0),          -- km acumulados en ese momento
+  created_at timestamptz not null default now()
+);
+create index if not exists descargas_alumno on public.descargas (alumno_id, fecha desc);
+
+alter table public.descargas enable row level security;
+
+drop policy if exists "entrenador: acceso total" on public.descargas;
+create policy "entrenador: acceso total" on public.descargas for all to authenticated
+  using ((select public.es_entrenador())) with check ((select public.es_entrenador()));
+
+-- El alumno ve las suyas (también las recomendadas) y carga o borra las que hizo.
+drop policy if exists "alumno: ve lo suyo" on public.descargas;
+create policy "alumno: ve lo suyo" on public.descargas for select to authenticated
+  using (alumno_id = (select public.mi_alumno_id()));
+drop policy if exists "alumno: carga sus descargas" on public.descargas;
+create policy "alumno: carga sus descargas" on public.descargas for insert to authenticated
+  with check (alumno_id = (select public.mi_alumno_id()) and estado = 'hecha');
+drop policy if exists "alumno: borra sus descargas" on public.descargas;
+create policy "alumno: borra sus descargas" on public.descargas for delete to authenticated
+  using (alumno_id = (select public.mi_alumno_id()) and estado = 'hecha');
+
+grant select, insert, update, delete on public.descargas to authenticated;
+revoke all on public.descargas from anon;
+
+-- Carga de cada alumno: km desde la última descarga (o de las últimas 4 semanas si
+-- nunca registró una), su límite y si el entrenador le recomendó una después de la última.
+create or replace view public.v_carga_acumulada
+with (security_invoker = true) as
+select
+  a.id                                                   as alumno_id,
+  coalesce(a.km_descarga, 150)                           as umbral_km,
+  u.ultima                                               as ultima_descarga,
+  coalesce(u.ultima, public.hoy_py() - 28)               as desde,
+  coalesce((
+    select sum(coalesce(s.distancia_km, 0) + coalesce(s.calentamiento_km, 0) + coalesce(s.afloje_km, 0) + coalesce(s.recuperacion_km, 0))
+      from public.sesiones_registradas s
+     where s.alumno_id = a.id
+       and s.fecha > coalesce(u.ultima, public.hoy_py() - 28)
+  ), 0)::numeric(8,1)                                    as km,
+  (select max(r.fecha)
+     from public.descargas r
+    where r.alumno_id = a.id
+      and r.estado = 'recomendada'
+      and r.fecha > coalesce(u.ultima, '-infinity'::date)) as recomendada_el
+from public.alumnos a
+left join lateral (
+  select max(d.fecha) as ultima
+    from public.descargas d
+   where d.alumno_id = a.id and d.estado = 'hecha'
+) u on true
+where a.activo;
+
+grant select on public.v_carga_acumulada to authenticated;
+revoke all on public.v_carga_acumulada from anon;
+
+
+-- >>>>> 20261111000300_tipos_y_competicion.sql
+-- ====================================================================
+-- Tipos de sesión: al planificar quedan Pista, Rodaje, Competición y Descanso.
+-- Los otros (series, fondo, específico) no se borran: las sesiones viejas los
+-- siguen mostrando, pero ya no se ofrecen al armar el plan.
+-- El día de Competición queda vinculado a la carrera del alumno.
+-- Se puede correr más de una vez.
+
+insert into public.tipos_sesion (codigo, nombre, color, orden)
+values ('competencia', 'Competición', '#D99A0B', 3)
+on conflict (codigo) do update set nombre = 'Competición';
+
+update public.tipos_sesion
+set orden = case codigo
+  when 'pista' then 1
+  when 'rodaje' then 2
+  when 'competencia' then 3
+  when 'descanso' then 4
+  else greatest(orden, 10)
+end;
+
+alter table public.sesiones_planificadas
+  add column if not exists competencia_id uuid references public.competencias (id) on delete set null;
+
+create index if not exists sesiones_planificadas_competencia_idx on public.sesiones_planificadas (competencia_id);
+
+-- La carrera vinculada tiene que ser del mismo alumno del plan.
+create or replace function public.validar_competencia_sesion()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.competencia_id is not null and not exists (
+    select 1
+    from public.competencias c
+    join public.planes_semanales p on p.id = new.plan_id
+    where c.id = new.competencia_id and c.alumno_id = p.alumno_id
+  ) then
+    raise exception 'La carrera elegida no es de este alumno';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists sesiones_planificadas_competencia on public.sesiones_planificadas;
+create trigger sesiones_planificadas_competencia before insert or update of competencia_id, plan_id
+  on public.sesiones_planificadas
+  for each row execute function public.validar_competencia_sesion();
+
+
+-- >>>>> 20261205000100_evaluacion_semanal.sql
+-- ====================================================================
+-- Evaluación semanal: el entrenador mira el resumen de la semana de cada alumno
+-- y le deja un resultado (cumplió / parcial / no cumplió) con un comentario.
+-- El alumno la ve en "Mi semana". Se puede correr más de una vez.
+
+create table if not exists public.evaluaciones_semana (
+  id            uuid primary key default gen_random_uuid(),
+  alumno_id     uuid not null references public.alumnos (id) on delete cascade,
+  semana_inicio date not null check (extract(isodow from semana_inicio) = 1), -- siempre lunes
+  resultado     text not null check (resultado in ('cumplio', 'parcial', 'no_cumplio')),
+  comentario    text check (char_length(comentario) <= 1000),
+  leida_at      timestamptz,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  unique (alumno_id, semana_inicio)
+);
+
+drop trigger if exists evaluaciones_semana_updated_at on public.evaluaciones_semana;
+create trigger evaluaciones_semana_updated_at before update on public.evaluaciones_semana
+  for each row execute function public.set_updated_at();
+
+alter table public.evaluaciones_semana enable row level security;
+
+drop policy if exists "entrenador: acceso total" on public.evaluaciones_semana;
+create policy "entrenador: acceso total" on public.evaluaciones_semana for all to authenticated
+  using ((select public.es_entrenador())) with check ((select public.es_entrenador()));
+
+drop policy if exists "alumno: ve las suyas" on public.evaluaciones_semana;
+create policy "alumno: ve las suyas" on public.evaluaciones_semana for select to authenticated
+  using (alumno_id = (select public.mi_alumno_id()));
+
+-- El alumno solo puede marcarla como leída.
+drop policy if exists "alumno: marca leída" on public.evaluaciones_semana;
+create policy "alumno: marca leída" on public.evaluaciones_semana for update to authenticated
+  using (alumno_id = (select public.mi_alumno_id()))
+  with check (alumno_id = (select public.mi_alumno_id()));
+
+-- Si no es el entrenador, solo cambia leida_at (lo demás queda como estaba).
+create or replace function public.evaluacion_semana_solo_leida()
+returns trigger
+language plpgsql
+as $$
+begin
+  if not public.es_entrenador() then
+    new.alumno_id := old.alumno_id;
+    new.semana_inicio := old.semana_inicio;
+    new.resultado := old.resultado;
+    new.comentario := old.comentario;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists evaluaciones_semana_solo_leida on public.evaluaciones_semana;
+create trigger evaluaciones_semana_solo_leida before update on public.evaluaciones_semana
+  for each row execute function public.evaluacion_semana_solo_leida();
+
+revoke all on public.evaluaciones_semana from anon;
+grant select, insert, update, delete on public.evaluaciones_semana to authenticated;
+
+
+-- >>>>> 20261210000100_fartlek.sql
+-- ====================================================================
+-- Fartlek: cambios de ritmo por tiempo (ej: 60′ alternando 3′ @4:30 y 1′ @5:30).
+-- El plan guarda lo que pide el entrenador; el registro, lo que hizo el alumno.
+-- Se puede correr más de una vez.
+
+alter table public.sesiones_planificadas
+  add column if not exists fartlek jsonb check (fartlek is null or jsonb_typeof(fartlek) = 'object');
+
+alter table public.sesiones_registradas
+  add column if not exists fartlek jsonb check (fartlek is null or jsonb_typeof(fartlek) = 'object');
+
+alter table public.plantillas_sesion
+  add column if not exists fartlek jsonb check (fartlek is null or jsonb_typeof(fartlek) = 'object');
+
+-- >>>>> 20261212000100_carrera_extra.sql
+-- ============================================================
+-- Carrera / trote como actividad extra (para cargar lo que se corrió en un día de descanso)
+-- y su ritmo promedio. Se puede correr más de una vez sin problema.
+alter table public.actividades_extra drop constraint if exists actividades_extra_deporte_check;
+alter table public.actividades_extra add constraint actividades_extra_deporte_check
+  check (deporte in ('carrera', 'natacion', 'bicicleta', 'gimnasio', 'caminata', 'yoga', 'futbol', 'padel', 'otro'));
+alter table public.actividades_extra add column if not exists ritmo_seg integer
+  check (ritmo_seg is null or ritmo_seg between 120 and 1500);
+
+-- >>>>> 20261215000100_aplausos.sql
+-- ============================================================
+-- Aplausos entre compañeros: el muro del equipo muestra las sesiones de los últimos días
+-- y cada uno puede dejar un aplauso (emoji + mensaje corto) en la sesión de otro.
+-- Privacidad: solo aparecen los alumnos que eligieron "Aparecer" en el ranking
+-- (cada uno se ve siempre a sí mismo; el entrenador ve a todos).
+-- Se puede correr más de una vez sin problema.
+
+create table if not exists public.aplausos (
+  sesion_id  uuid not null references public.sesiones_registradas (id) on delete cascade,
+  autor_id   uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  emoji      text not null default '👏' check (emoji in ('👏', '🔥', '💪', '🚀', '❤️')),
+  mensaje    text check (char_length(mensaje) <= 80),
+  created_at timestamptz not null default now(),
+  primary key (sesion_id, autor_id)
+);
+create index if not exists aplausos_autor on public.aplausos (autor_id);
+
+-- Todo pasa por las funciones de abajo: nadie lee ni escribe la tabla directo.
+alter table public.aplausos enable row level security;
+revoke all on public.aplausos from anon, authenticated;
+
+-- Muro: sesiones registradas de los últimos días, con sus aplausos.
+-- Muestra tipo, km, tiempo y ritmo; nunca comentarios, pulso ni datos de salud.
+create or replace function public.muro_equipo(p_dias integer default 7)
+returns table (
+  sesion_id uuid, alumno_id uuid, nombre text, avatar_url text, fecha date, tipo text, resumen text,
+  km numeric, duracion_seg integer, ritmo_seg integer, es_mio boolean, aplausos jsonb, created_at timestamptz
+)
+language sql stable security definer set search_path = ''
+as $$
+  select s.id, a.id, a.nombre, p.avatar_url, s.fecha, sp.tipo, sp.resumen,
+         (coalesce(s.distancia_km, 0) + coalesce(s.calentamiento_km, 0) + coalesce(s.afloje_km, 0) + coalesce(s.recuperacion_km, 0))::numeric(6,2),
+         s.duracion_seg, s.ritmo_prom_seg,
+         a.profile_id is not distinct from auth.uid(),
+         coalesce((
+           select jsonb_agg(jsonb_build_object(
+                    'nombre', case when pa.rol = 'entrenador' then 'Entrenador' else coalesce(aa.nombre, pa.nombre) end,
+                    'avatar_url', pa.avatar_url,
+                    'emoji', ap.emoji,
+                    'mensaje', ap.mensaje,
+                    'soy_yo', ap.autor_id = auth.uid(),
+                    'entrenador', pa.rol = 'entrenador',
+                    'created_at', ap.created_at
+                  ) order by ap.created_at)
+             from public.aplausos ap
+             join public.profiles pa on pa.id = ap.autor_id
+             left join public.alumnos aa on aa.profile_id = ap.autor_id
+            where ap.sesion_id = s.id
+         ), '[]'::jsonb),
+         s.created_at
+    from public.sesiones_registradas s
+    join public.alumnos a on a.id = s.alumno_id
+    left join public.profiles p on p.id = a.profile_id
+    left join public.sesiones_planificadas sp on sp.id = s.sesion_planificada_id
+   where auth.uid() is not null
+     and a.activo
+     and s.fecha >= public.hoy_py() - least(greatest(coalesce(p_dias, 7), 1), 31)
+     and s.fecha <= public.hoy_py()
+     and (a.en_ranking or a.profile_id = auth.uid() or public.es_entrenador())
+   order by s.fecha desc, s.created_at desc
+   limit 200;
+$$;
+
+-- Aplaudir (o cambiar el aplauso) la sesión de otro.
+create or replace function public.aplaudir(p_sesion_id uuid, p_emoji text, p_mensaje text default null)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_alumno public.alumnos;
+begin
+  if auth.uid() is null then raise exception 'Tenés que iniciar sesión'; end if;
+  if not public.es_entrenador() and public.mi_alumno_id() is null then raise exception 'Solo alumnos y entrenador pueden aplaudir'; end if;
+  select a.* into v_alumno
+    from public.sesiones_registradas s join public.alumnos a on a.id = s.alumno_id
+   where s.id = p_sesion_id;
+  if not found or not (v_alumno.en_ranking or public.es_entrenador()) then raise exception 'Sesión no encontrada'; end if;
+  if v_alumno.profile_id = auth.uid() then raise exception 'No podés aplaudir tu propia sesión'; end if;
+  insert into public.aplausos (sesion_id, autor_id, emoji, mensaje)
+  values (p_sesion_id, auth.uid(), coalesce(nullif(p_emoji, ''), '👏'), nullif(trim(coalesce(p_mensaje, '')), ''))
+  on conflict (sesion_id, autor_id) do update set emoji = excluded.emoji, mensaje = excluded.mensaje, created_at = now();
+end $$;
+
+create or replace function public.quitar_aplauso(p_sesion_id uuid)
+returns void
+language sql security definer set search_path = ''
+as $$
+  delete from public.aplausos where sesion_id = p_sesion_id and autor_id = auth.uid();
+$$;
+
+revoke execute on function public.muro_equipo(integer) from public, anon;
+revoke execute on function public.aplaudir(uuid, text, text) from public, anon;
+revoke execute on function public.quitar_aplauso(uuid) from public, anon;
+grant execute on function public.muro_equipo(integer), public.aplaudir(uuid, text, text), public.quitar_aplauso(uuid) to authenticated;
+
+-- >>>>> 20261221000100_seguridad_miembros.sql
+-- ============================================================
+-- Seguridad (revisión de diciembre 2026). Se puede correr más de una vez sin problema.
+--  1. Solo los miembros del equipo (alumnos activos aceptados y el entrenador) ven
+--     muro, ranking, anuncios, eventos, desafíos, grupos y entrenamientos grupales.
+--     Alguien con la solicitud de alta pendiente ya no ve nada del equipo.
+--  2. Ciclo: el entrenador ya no recibe datos que revelen anticonceptivo o condiciones.
+--  3. Aceptar una solicitud nunca vincula sola a una ficha existente: el entrenador confirma.
+--  4. Notificaciones: solo direcciones de servicios de push conocidos.
+--  5. Comprobantes: un alumno no puede borrar el archivo de un comprobante ya aprobado.
+--  6. Zapatillas: solo se pueden usar las propias en una sesión.
+--  7. Límite de tamaño para los datos de Garmin, vueltas y fartlek.
+--  8. Aparecer en el ranking y el muro: para los alumnos nuevos se pregunta (no viene activado).
+
+-- ---------- 1. ¿Es del equipo? ----------
+create or replace function public.es_miembro()
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select public.es_entrenador()
+      or exists (select 1 from public.alumnos where profile_id = auth.uid() and activo);
+$$;
+revoke execute on function public.es_miembro() from public, anon;
+grant execute on function public.es_miembro() to authenticated;
+
+drop policy if exists "todos: ven los grupos" on public.grupos;
+create policy "todos: ven los grupos" on public.grupos
+  for select to authenticated using ((select public.es_miembro()));
+
+drop policy if exists "todos: ven los entrenamientos grupales" on public.entrenamientos_grupales;
+create policy "todos: ven los entrenamientos grupales" on public.entrenamientos_grupales
+  for select to authenticated using ((select public.es_miembro()));
+
+drop policy if exists "alumno: ve anuncios para todos o su grupo" on public.anuncios;
+create policy "alumno: ve anuncios para todos o su grupo" on public.anuncios
+  for select to authenticated
+  using ((select public.es_miembro()) and (grupo_id is null or grupo_id = (select public.mi_grupo_id())));
+
+drop policy if exists "alumno: ve desafíos para todos o su grupo" on public.desafios;
+create policy "alumno: ve desafíos para todos o su grupo" on public.desafios
+  for select to authenticated
+  using ((select public.es_miembro()) and (grupo_id is null or grupo_id = (select public.mi_grupo_id())));
+
+drop policy if exists "alumno: ve eventos para todos o su grupo" on public.eventos;
+create policy "alumno: ve eventos para todos o su grupo" on public.eventos
+  for select to authenticated
+  using ((select public.es_miembro()) and (grupo_id is null or grupo_id = (select public.mi_grupo_id())));
+
+-- Nombre y foto del entrenador (para el chat): solo para miembros.
+create or replace function public.perfil_entrenador()
+returns table (id uuid, nombre text, avatar_url text)
+language sql stable security definer set search_path = ''
+as $$
+  select id, nombre, avatar_url from public.profiles
+   where rol = 'entrenador' and public.es_miembro()
+   limit 1;
+$$;
+
+create or replace function public.cupos_eventos()
+returns table (evento_id uuid, anotados integer, yo boolean)
+language sql stable security definer set search_path = ''
+as $$
+  select e.id,
+         (select count(*) from public.inscripciones_evento i where i.evento_id = e.id)::integer,
+         exists (select 1 from public.inscripciones_evento i where i.evento_id = e.id and i.alumno_id = public.mi_alumno_id())
+    from public.eventos e
+   where public.es_miembro()
+     and (public.es_entrenador() or e.grupo_id is null or e.grupo_id = public.mi_grupo_id());
+$$;
+
+create or replace function public.ranking_mes(p_mes date)
+returns table (alumno_id uuid, nombre text, avatar_url text, km numeric, sesiones integer, dias integer, es_yo boolean, visible boolean)
+language sql stable security definer set search_path = ''
+as $$
+  select a.id, a.nombre, p.avatar_url,
+         coalesce(sum(coalesce(s.distancia_km, 0) + coalesce(s.calentamiento_km, 0) + coalesce(s.afloje_km, 0) + coalesce(s.recuperacion_km, 0)), 0)::numeric(8,2),
+         count(s.id)::integer,
+         count(distinct s.fecha)::integer,
+         a.profile_id is not distinct from auth.uid(),
+         a.en_ranking
+    from public.alumnos a
+    left join public.profiles p on p.id = a.profile_id
+    left join public.sesiones_registradas s
+           on s.alumno_id = a.id
+          and s.fecha >= date_trunc('month', p_mes)::date
+          and s.fecha < (date_trunc('month', p_mes) + interval '1 month')::date
+   where public.es_miembro()
+     and a.activo
+     and (a.en_ranking or a.profile_id = auth.uid() or public.es_entrenador())
+   group by a.id, a.nombre, p.avatar_url, a.profile_id, a.en_ranking;
+$$;
+
+-- Muro y aplausos: solo miembros (si ya se corrió el SQL de aplausos).
+do $$
+begin
+  if to_regclass('public.aplausos') is not null then
+    execute $f$
+      create or replace function public.muro_equipo(p_dias integer default 7)
+      returns table (
+        sesion_id uuid, alumno_id uuid, nombre text, avatar_url text, fecha date, tipo text, resumen text,
+        km numeric, duracion_seg integer, ritmo_seg integer, es_mio boolean, aplausos jsonb, created_at timestamptz
+      )
+      language sql stable security definer set search_path = ''
+      as $q$
+        select s.id, a.id, a.nombre, p.avatar_url, s.fecha, sp.tipo, sp.resumen,
+               (coalesce(s.distancia_km, 0) + coalesce(s.calentamiento_km, 0) + coalesce(s.afloje_km, 0) + coalesce(s.recuperacion_km, 0))::numeric(6,2),
+               s.duracion_seg, s.ritmo_prom_seg,
+               a.profile_id is not distinct from auth.uid(),
+               coalesce((
+                 select jsonb_agg(jsonb_build_object(
+                          'nombre', case when pa.rol = 'entrenador' then 'Entrenador' else coalesce(aa.nombre, pa.nombre) end,
+                          'avatar_url', pa.avatar_url,
+                          'emoji', ap.emoji,
+                          'mensaje', ap.mensaje,
+                          'soy_yo', ap.autor_id = auth.uid(),
+                          'entrenador', pa.rol = 'entrenador',
+                          'created_at', ap.created_at
+                        ) order by ap.created_at)
+                   from public.aplausos ap
+                   join public.profiles pa on pa.id = ap.autor_id
+                   left join public.alumnos aa on aa.profile_id = ap.autor_id
+                  where ap.sesion_id = s.id
+               ), '[]'::jsonb),
+               s.created_at
+          from public.sesiones_registradas s
+          join public.alumnos a on a.id = s.alumno_id
+          left join public.profiles p on p.id = a.profile_id
+          left join public.sesiones_planificadas sp on sp.id = s.sesion_planificada_id
+         where public.es_miembro()
+           and a.activo
+           and s.fecha >= public.hoy_py() - least(greatest(coalesce(p_dias, 7), 1), 31)
+           and s.fecha <= public.hoy_py()
+           and (a.en_ranking or a.profile_id = auth.uid() or public.es_entrenador())
+         order by s.fecha desc, s.created_at desc
+         limit 200;
+      $q$
+    $f$;
+    execute $f$
+      create or replace function public.aplaudir(p_sesion_id uuid, p_emoji text, p_mensaje text default null)
+      returns void
+      language plpgsql security definer set search_path = ''
+      as $q$
+      declare
+        v_alumno public.alumnos;
+      begin
+        if not public.es_miembro() then raise exception 'Solo alumnos y entrenador pueden aplaudir'; end if;
+        select a.* into v_alumno
+          from public.sesiones_registradas s join public.alumnos a on a.id = s.alumno_id
+         where s.id = p_sesion_id;
+        if not found or not (v_alumno.en_ranking or public.es_entrenador()) then raise exception 'Sesión no encontrada'; end if;
+        if v_alumno.profile_id = auth.uid() then raise exception 'No podés aplaudir tu propia sesión'; end if;
+        insert into public.aplausos (sesion_id, autor_id, emoji, mensaje)
+        values (p_sesion_id, auth.uid(), coalesce(nullif(p_emoji, ''), '👏'), nullif(trim(coalesce(p_mensaje, '')), ''))
+        on conflict (sesion_id, autor_id) do update set emoji = excluded.emoji, mensaje = excluded.mensaje, created_at = now();
+      end $q$
+    $f$;
+  end if;
+end $$;
+
+-- ---------- 2. Ciclo: nada que revele anticonceptivo o condiciones ----------
+-- "hormonal" pasa a significar solo "no hay fases para mostrar"; "irregular" ya no se envía
+-- (la app calcula la variabilidad con las fechas que la alumna comparte).
+create or replace function public.info_ciclo_alumna(p_alumno_id uuid)
+returns table (nivel text, duracion_ciclo smallint, duracion_periodo smallint, hormonal boolean, irregular boolean)
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(p.compartir, 'fase'), p.duracion_ciclo, p.duracion_periodo,
+         coalesce(p.anticonceptivo not in ('ninguno', 'diu_cobre'), false),
+         false
+    from public.alumnos a
+    left join public.perfil_ciclo p on p.alumno_id = a.id
+   where a.id = p_alumno_id
+     and public.es_entrenador()
+     and public.comparte_ciclo(a.id)
+     and not coalesce(p.pausado, false);
+$$;
+
+-- ---------- 3. Aceptar solicitud: sin vinculación automática ----------
+create or replace function public.aceptar_solicitud(
+  p_solicitud_id     uuid,
+  p_nivel            text,
+  p_cuota            integer,
+  p_dia              smallint,
+  p_alumno_existente uuid default null
+)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  s          public.solicitudes_alta;
+  v_alumno   uuid;
+  v_misma_ci public.alumnos;
+begin
+  if not public.es_entrenador() then
+    raise exception 'Solo el entrenador puede aceptar solicitudes';
+  end if;
+
+  select * into s from public.solicitudes_alta where id = p_solicitud_id for update;
+  if not found or s.estado <> 'pendiente' then
+    raise exception 'Esta solicitud ya fue revisada';
+  end if;
+  if s.profile_id is null then
+    raise exception 'La solicitud no tiene un acceso asociado';
+  end if;
+
+  -- Si ya hay una ficha con esa CI, el entrenador tiene que elegirla a propósito.
+  select * into v_misma_ci from public.alumnos where ci = s.ci;
+  if found and p_alumno_existente is distinct from v_misma_ci.id then
+    raise exception 'Ya existe la ficha de % con la CI %. Confirmá que es la misma persona para vincularla.', v_misma_ci.nombre, s.ci;
+  end if;
+
+  if p_alumno_existente is not null then
+    update public.alumnos
+       set profile_id       = s.profile_id,
+           ci               = s.ci,
+           fecha_nacimiento = coalesce(fecha_nacimiento, s.fecha_nacimiento),
+           objetivo         = coalesce(objetivo, s.objetivo),
+           altura_cm        = coalesce(altura_cm, s.altura_cm),
+           nivel            = coalesce(p_nivel, nivel),
+           cuota_mensual    = coalesce(p_cuota, cuota_mensual),
+           dia_vencimiento  = coalesce(p_dia, dia_vencimiento),
+           telefono         = coalesce(telefono, s.telefono),
+           activo           = true
+     where id = p_alumno_existente and profile_id is null
+    returning id into v_alumno;
+    if v_alumno is null then
+      raise exception 'Ese alumno ya tiene un acceso a la app';
+    end if;
+  else
+    insert into public.alumnos (profile_id, ci, nombre, sexo, fecha_nacimiento, objetivo, nivel, altura_cm, cuota_mensual, dia_vencimiento, telefono)
+    values (s.profile_id, s.ci, s.nombre, s.sexo, s.fecha_nacimiento, s.objetivo,
+            coalesce(p_nivel, s.nivel_declarado, 'principiante'), s.altura_cm, p_cuota, p_dia, s.telefono)
+    returning id into v_alumno;
+  end if;
+
+  if s.peso_kg is not null then
+    insert into public.mediciones (alumno_id, fecha, peso_kg, cargado_por)
+    values (v_alumno, s.created_at::date, s.peso_kg, s.profile_id);
+  end if;
+
+  update public.solicitudes_alta
+     set estado = 'aceptada', alumno_id = v_alumno, revisado_at = now()
+   where id = p_solicitud_id;
+
+  return v_alumno;
+end $$;
+revoke execute on function public.aceptar_solicitud(uuid, text, integer, smallint, uuid) from public, anon;
+grant  execute on function public.aceptar_solicitud(uuid, text, integer, smallint, uuid) to authenticated;
+
+-- ---------- 4. Notificaciones: solo servicios de push conocidos ----------
+delete from public.push_suscripciones
+ where endpoint !~ '^https://([a-z0-9-]+\.)*(fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)/';
+alter table public.push_suscripciones drop constraint if exists push_endpoint_conocido;
+alter table public.push_suscripciones add constraint push_endpoint_conocido
+  check (endpoint ~ '^https://([a-z0-9-]+\.)*(fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)/'
+         and char_length(endpoint) <= 1000 and char_length(p256dh) <= 200 and char_length(auth) <= 100);
+
+-- ---------- 5. Comprobantes aprobados: el archivo no se puede borrar ----------
+create or replace function public.comprobante_aprobado(p_archivo text)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.comprobantes_pago where archivo = p_archivo and estado = 'aprobado');
+$$;
+revoke execute on function public.comprobante_aprobado(text) from public, anon;
+grant execute on function public.comprobante_aprobado(text) to authenticated;
+
+drop policy if exists "comprobantes: borrar el propio" on storage.objects;
+create policy "comprobantes: borrar el propio" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'comprobantes'
+         and (storage.foldername(name))[1] = (select auth.uid())::text
+         and not public.comprobante_aprobado(name));
+
+-- ---------- 6. Zapatillas: solo las propias ----------
+create or replace function public.validar_calzado_sesion()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if new.calzado_id is not null
+     and not exists (select 1 from public.calzado c where c.id = new.calzado_id and c.alumno_id = new.alumno_id) then
+    raise exception 'Esas zapatillas no son tuyas';
+  end if;
+  return new;
+end $$;
+drop trigger if exists validar_calzado_sesion on public.sesiones_registradas;
+create trigger validar_calzado_sesion
+  before insert or update of calzado_id on public.sesiones_registradas
+  for each row execute function public.validar_calzado_sesion();
+
+-- ---------- 7. Tamaño máximo de los datos grandes (solo para lo nuevo) ----------
+alter table public.sesiones_registradas drop constraint if exists registro_jsonb_tamano;
+alter table public.sesiones_registradas add constraint registro_jsonb_tamano
+  check (coalesce(pg_column_size(splits), 0) <= 200000
+     and coalesce(pg_column_size(datos_crudos), 0) <= 200000
+     and coalesce(pg_column_size(fartlek), 0) <= 50000) not valid;
+
+-- ---------- 8. Ranking y muro: los alumnos nuevos eligen si aparecen ----------
+alter table public.alumnos alter column en_ranking set default false;
+
+-- >>>>> 20261221000200_km_unificados.sql
+-- ============================================================
+-- Km de la semana iguales en todos lados: la "carrera / trote" que el alumno carga como
+-- actividad extra (por ejemplo en un día de descanso) ahora suma en el resumen semanal,
+-- el ranking del mes y la carga acumulada. Se puede correr más de una vez sin problema.
+
+create index if not exists sesiones_registradas_fecha on public.sesiones_registradas (fecha desc);
+create index if not exists planes_semanales_semana on public.planes_semanales (semana_inicio);
+create index if not exists actividades_extra_alumno_fecha on public.actividades_extra (alumno_id, fecha);
+
+create or replace function public.km_extras_carrera(p_alumno_id uuid, p_desde date, p_hasta date)
+returns numeric
+language sql stable security invoker set search_path = ''
+as $$
+  select coalesce(sum(e.distancia_km), 0)
+    from public.actividades_extra e
+   where e.alumno_id = p_alumno_id
+     and e.deporte = 'carrera'
+     and e.fecha between p_desde and p_hasta;
+$$;
+revoke execute on function public.km_extras_carrera(uuid, date, date) from public, anon;
+grant execute on function public.km_extras_carrera(uuid, date, date) to authenticated;
+
+create or replace view public.v_resumen_semanal
+with (security_invoker = true)
+as
+select
+  p.alumno_id,
+  p.semana_inicio,
+  p.estado,
+  coalesce(sum(public.km_planificados(sp.distancia_km, sp.duracion_min, sp.ritmo_min_seg, sp.ritmo_max_seg))
+           filter (where sp.tipo <> 'descanso'), 0)                          as km_plan,
+  coalesce(sum(coalesce(sr.distancia_km, 0) + coalesce(sr.calentamiento_km, 0) + coalesce(sr.afloje_km, 0) + coalesce(sr.recuperacion_km, 0))
+           filter (where sr.id is not null), 0)
+    + public.km_competencias_semana(p.alumno_id, p.semana_inicio)
+    + public.km_extras_carrera(p.alumno_id, p.semana_inicio, p.semana_inicio + 6) as km_real,
+  count(sp.id) filter (where sp.tipo <> 'descanso')                          as sesiones_plan,
+  count(sr.id) filter (where sp.tipo <> 'descanso')                          as sesiones_hechas,
+  round(
+    100.0 * count(sr.id) filter (where sp.tipo <> 'descanso')
+    / nullif(count(sp.id) filter (where sp.tipo <> 'descanso'), 0)
+  )::int                                                                     as cumplimiento_pct,
+  round(
+    sum(sr.duracion_seg) filter (where sr.distancia_km > 0)
+    / nullif(sum(sr.distancia_km) filter (where sr.duracion_seg > 0), 0)
+  )::int                                                                     as ritmo_prom_seg,
+  round(avg(sr.fc_prom))::int                                                as fc_prom,
+  count(e.id) filter (where e.resultado = 'cumplio')                         as evaluaciones_ok
+from public.planes_semanales p
+left join public.sesiones_planificadas sp on sp.plan_id = p.id
+left join public.sesiones_registradas  sr on sr.sesion_planificada_id = sp.id
+left join public.evaluaciones          e  on e.sesion_planificada_id = sp.id
+group by p.id, p.alumno_id, p.semana_inicio, p.estado;
+
+revoke all on public.v_resumen_semanal from anon;
+grant select on public.v_resumen_semanal to authenticated;
+
+create or replace view public.v_carga_acumulada
+with (security_invoker = true) as
+select
+  a.id                                                   as alumno_id,
+  coalesce(a.km_descarga, 150)                           as umbral_km,
+  u.ultima                                               as ultima_descarga,
+  coalesce(u.ultima, public.hoy_py() - 28)               as desde,
+  (coalesce((
+    select sum(coalesce(s.distancia_km, 0) + coalesce(s.calentamiento_km, 0) + coalesce(s.afloje_km, 0) + coalesce(s.recuperacion_km, 0))
+      from public.sesiones_registradas s
+     where s.alumno_id = a.id
+       and s.fecha > coalesce(u.ultima, public.hoy_py() - 28)
+  ), 0)
+   + public.km_extras_carrera(a.id, coalesce(u.ultima, public.hoy_py() - 28) + 1, public.hoy_py()))::numeric(8,1) as km,
+  (select max(r.fecha)
+     from public.descargas r
+    where r.alumno_id = a.id
+      and r.estado = 'recomendada'
+      and r.fecha > coalesce(u.ultima, '-infinity'::date)) as recomendada_el
+from public.alumnos a
+left join lateral (
+  select max(d.fecha) as ultima
+    from public.descargas d
+   where d.alumno_id = a.id and d.estado = 'hecha'
+) u on true
+where a.activo;
+
+grant select on public.v_carga_acumulada to authenticated;
+revoke all on public.v_carga_acumulada from anon;
+
+-- Ranking del mes: suma también las carreras extra (km, sesiones y días).
+create or replace function public.ranking_mes(p_mes date)
+returns table (alumno_id uuid, nombre text, avatar_url text, km numeric, sesiones integer, dias integer, es_yo boolean, visible boolean)
+language sql stable security definer set search_path = ''
+as $$
+  with desde as (select date_trunc('month', p_mes)::date as d, (date_trunc('month', p_mes) + interval '1 month')::date as h),
+  actividad as (
+    select s.alumno_id, s.fecha,
+           coalesce(s.distancia_km, 0) + coalesce(s.calentamiento_km, 0) + coalesce(s.afloje_km, 0) + coalesce(s.recuperacion_km, 0) as km
+      from public.sesiones_registradas s, desde
+     where s.fecha >= desde.d and s.fecha < desde.h
+    union all
+    select e.alumno_id, e.fecha, coalesce(e.distancia_km, 0)
+      from public.actividades_extra e, desde
+     where e.deporte = 'carrera' and e.fecha >= desde.d and e.fecha < desde.h
+  )
+  select a.id, a.nombre, p.avatar_url,
+         coalesce(sum(x.km), 0)::numeric(8,2),
+         count(x.fecha)::integer,
+         count(distinct x.fecha)::integer,
+         a.profile_id is not distinct from auth.uid(),
+         a.en_ranking
+    from public.alumnos a
+    left join public.profiles p on p.id = a.profile_id
+    left join actividad x on x.alumno_id = a.id
+   where public.es_miembro()
+     and a.activo
+     and (a.en_ranking or a.profile_id = auth.uid() or public.es_entrenador())
+   group by a.id, a.nombre, p.avatar_url, a.profile_id, a.en_ranking;
+$$;
+
+-- >>>>> 20261229000100_control_completo.sql
+-- =====================================================================
+-- Control completo (diciembre 2026). Se puede correr más de una vez sin problema.
+--  1. Molestias del ciclo: el entrenador las ve solo si la alumna comparte síntomas.
+--  2. Alumnos dados de baja: no ven ni escriben nada (su historial no se borra).
+--  3. No se puede aprobar un comprobante de una cuota que ya está paga.
+--  4. La fecha de una sesión registrada sale siempre de la sesión planificada.
+--  5. Las funciones de privacidad del ciclo solo responden al entrenador o a la propia alumna.
+--  6. copiar_semana: copia una semana completa en un solo paso.
+--  7. registrar_push: notificaciones en celulares compartidos.
+--  8. version_base: la app sabe si falta correr este SQL.
+--
+-- Vuelta atrás: no borra ni modifica datos. Para deshacer, volver a correr las
+-- definiciones anteriores de estas funciones y reglas (migraciones 01 a
+-- 20261221000200) y, si hace falta, quitar copiar_semana, registrar_push,
+-- version_base y cuenta_inactiva (solo después de restaurar las reglas que la usan).
+-- =====================================================================
+
+do $$
+begin
+  if to_regprocedure('public.es_miembro()') is null or to_regclass('public.aplausos') is null then
+    raise exception 'Falta una actualización anterior: primero corré supabase/instalar-o-actualizar.sql completo.';
+  end if;
+end $$;
+
+-- ---------- 1. Molestias del ciclo ----------
+drop policy if exists "entrenador: ve molestias compartidas" on public.molestias_ciclo;
+create policy "entrenador: ve molestias compartidas" on public.molestias_ciclo
+  for select to authenticated
+  using ((select public.es_entrenador()) and public.comparte_sintomas_ciclo(alumno_id));
+
+-- ---------- 2. Alumnos dados de baja ----------
+-- El alumno dado de baja sigue leyendo su propia ficha (regla "alumno: ve su ficha",
+-- por profile_id), así la app puede avisarle que su cuenta está inactiva.
+
+-- Solo fichas activas: cierra todas las reglas y funciones que dependen de ella.
+create or replace function public.mi_alumno_id()
+returns uuid
+language sql stable security definer set search_path = ''
+as $$
+  select id from public.alumnos where profile_id = auth.uid() and activo;
+$$;
+
+create or replace function public.mi_grupo_id()
+returns uuid
+language sql stable security definer set search_path = ''
+as $$
+  select grupo_id from public.alumnos where profile_id = auth.uid() and activo;
+$$;
+
+-- Verdadero solo para un alumno dado de baja (no para el entrenador ni para solicitudes pendientes).
+create or replace function public.cuenta_inactiva()
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select not public.es_entrenador()
+     and exists (select 1 from public.alumnos where profile_id = auth.uid() and not activo);
+$$;
+
+create or replace function public.set_comparte_ciclo(p_comparte boolean)
+returns void
+language sql security definer set search_path = ''
+as $$
+  update public.alumnos
+     set comparte_ciclo = p_comparte
+   where profile_id = auth.uid() and sexo = 'F' and activo;
+$$;
+
+create or replace function public.set_mi_altura(p_altura_cm smallint)
+returns void
+language sql security definer set search_path = ''
+as $$
+  update public.alumnos set altura_cm = p_altura_cm where profile_id = auth.uid() and activo;
+$$;
+
+create or replace function public.set_mi_pulso(p_fc_max smallint, p_fc_reposo smallint)
+returns void
+language sql security definer set search_path = ''
+as $$
+  update public.alumnos
+     set fc_max = p_fc_max, fc_reposo = p_fc_reposo
+   where profile_id = auth.uid() and activo;
+$$;
+
+create or replace function public.set_mi_ranking(p_visible boolean)
+returns void
+language sql security definer set search_path = ''
+as $$
+  update public.alumnos set en_ranking = p_visible where profile_id = auth.uid() and activo;
+$$;
+
+create or replace function public.marcar_evaluacion_leida(p_evaluacion_id uuid)
+returns void
+language sql security definer set search_path = ''
+as $$
+  update public.evaluaciones e
+     set leida_at = now()
+    from public.sesiones_planificadas sp
+    join public.planes_semanales p on p.id = sp.plan_id
+    join public.alumnos a          on a.id = p.alumno_id
+   where e.id = p_evaluacion_id
+     and e.leida_at is null
+     and sp.id = e.sesion_planificada_id
+     and p.estado = 'publicado'
+     and a.profile_id = auth.uid()
+     and a.activo;
+$$;
+
+create or replace function public.set_mi_avatar(p_url text)
+returns void
+language sql security definer set search_path = ''
+as $$
+  update public.profiles set avatar_url = nullif(trim(p_url), '')
+   where id = auth.uid() and not public.cuenta_inactiva();
+$$;
+
+create or replace function public.set_mi_estado(p_emoji text, p_texto text, p_cancion text)
+returns void
+language sql security definer set search_path = ''
+as $$
+  update public.profiles
+     set estado_emoji   = nullif(trim(p_emoji), ''),
+         estado_texto   = nullif(trim(p_texto), ''),
+         estado_cancion = nullif(trim(p_cancion), ''),
+         estado_at      = case when coalesce(trim(p_emoji), trim(p_texto), trim(p_cancion), '') = '' then null else now() end
+   where id = auth.uid() and not public.cuenta_inactiva();
+$$;
+
+create or replace function public.quitar_aplauso(p_sesion_id uuid)
+returns void
+language sql security definer set search_path = ''
+as $$
+  delete from public.aplausos where sesion_id = p_sesion_id and autor_id = auth.uid() and public.es_miembro();
+$$;
+
+revoke execute on function
+  public.mi_alumno_id(), public.mi_grupo_id(), public.cuenta_inactiva(),
+  public.set_comparte_ciclo(boolean), public.set_mi_altura(smallint), public.set_mi_pulso(smallint, smallint),
+  public.set_mi_ranking(boolean), public.marcar_evaluacion_leida(uuid), public.set_mi_avatar(text),
+  public.set_mi_estado(text, text, text), public.quitar_aplauso(uuid)
+from public, anon;
+grant execute on function
+  public.mi_alumno_id(), public.mi_grupo_id(), public.cuenta_inactiva(),
+  public.set_comparte_ciclo(boolean), public.set_mi_altura(smallint), public.set_mi_pulso(smallint, smallint),
+  public.set_mi_ranking(boolean), public.marcar_evaluacion_leida(uuid), public.set_mi_avatar(text),
+  public.set_mi_estado(text, text, text), public.quitar_aplauso(uuid)
+to authenticated;
+
+-- Notificaciones: puede borrar su suscripción, pero no crear ni cambiar si está de baja.
+drop policy if exists "cada uno: sus suscripciones" on public.push_suscripciones;
+create policy "cada uno: sus suscripciones" on public.push_suscripciones
+  for all to authenticated
+  using (profile_id = (select auth.uid()))
+  with check (profile_id = (select auth.uid()) and not (select public.cuenta_inactiva()));
+
+-- Archivos: fotos de perfil.
+drop policy if exists "avatares: subir la propia" on storage.objects;
+create policy "avatares: subir la propia" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'avatares' and (storage.foldername(name))[1] = (select auth.uid())::text
+              and not (select public.cuenta_inactiva()));
+
+drop policy if exists "avatares: cambiar la propia" on storage.objects;
+create policy "avatares: cambiar la propia" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'avatares' and (storage.foldername(name))[1] = (select auth.uid())::text
+         and not (select public.cuenta_inactiva()));
+
+drop policy if exists "avatares: borrar la propia" on storage.objects;
+create policy "avatares: borrar la propia" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'avatares' and (storage.foldername(name))[1] = (select auth.uid())::text
+         and not (select public.cuenta_inactiva()));
+
+-- Archivos: comprobantes de pago.
+drop policy if exists "comprobantes: subir el propio" on storage.objects;
+create policy "comprobantes: subir el propio" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'comprobantes' and (storage.foldername(name))[1] = (select auth.uid())::text
+              and not (select public.cuenta_inactiva()));
+
+drop policy if exists "comprobantes: ver el propio o entrenador" on storage.objects;
+create policy "comprobantes: ver el propio o entrenador" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'comprobantes'
+         and (((storage.foldername(name))[1] = (select auth.uid())::text and not (select public.cuenta_inactiva()))
+              or (select public.es_entrenador())));
+
+drop policy if exists "comprobantes: borrar el propio" on storage.objects;
+create policy "comprobantes: borrar el propio" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'comprobantes'
+         and (storage.foldername(name))[1] = (select auth.uid())::text
+         and not (select public.cuenta_inactiva())
+         and not public.comprobante_aprobado(name));
+
+-- ---------- 3. Comprobantes: no pagar dos veces ----------
+create or replace function public.aprobar_comprobante(p_id uuid)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  c      public.comprobantes_pago;
+  v_pago uuid;
+begin
+  if not public.es_entrenador() then raise exception 'Solo el entrenador puede aprobar pagos'; end if;
+  select * into c from public.comprobantes_pago where id = p_id for update;
+  if not found or c.estado <> 'pendiente' then raise exception 'Este comprobante ya fue revisado'; end if;
+  -- Se bloquean las cuotas para que no se paguen por otro lado mientras se aprueba.
+  perform 1 from public.cuotas where id = any (c.cuota_ids) for update;
+  if exists (select 1 from public.cuotas where id = any (c.cuota_ids) and pago_id is not null) then
+    raise exception 'Alguna de esas cuotas ya está paga. Rechazá el comprobante.';
+  end if;
+  v_pago := public.registrar_pago(c.alumno_id, c.fecha, c.monto, 'transferencia', coalesce(c.referencia, 'Comprobante en la app'), c.cuota_ids);
+  update public.comprobantes_pago set estado = 'aprobado', pago_id = v_pago, revisado_at = now() where id = p_id;
+  return v_pago;
+end $$;
+revoke execute on function public.aprobar_comprobante(uuid) from public, anon;
+grant execute on function public.aprobar_comprobante(uuid) to authenticated;
+
+-- ---------- 4. Fecha de la sesión registrada ----------
+create or replace function public.completar_sesion_registrada()
+returns trigger
+language plpgsql
+as $$
+declare
+  v_alumno uuid;
+  v_fecha  date;
+begin
+  select p.alumno_id, sp.fecha into v_alumno, v_fecha
+    from public.sesiones_planificadas sp
+    join public.planes_semanales p on p.id = sp.plan_id
+   where sp.id = new.sesion_planificada_id;
+
+  if v_alumno is null then
+    raise exception 'La sesión planificada no existe o todavía no está publicada';
+  end if;
+
+  new.alumno_id := v_alumno;
+  new.fecha     := v_fecha;
+  return new;
+end $$;
+
+drop trigger if exists sesiones_registradas_completar on public.sesiones_registradas;
+create trigger sesiones_registradas_completar
+  before insert or update of sesion_planificada_id, fecha on public.sesiones_registradas
+  for each row execute function public.completar_sesion_registrada();
+
+-- ---------- 5. Privacidad del ciclo ----------
+create or replace function public.comparte_ciclo(p_alumno_id uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(
+    (select comparte_ciclo from public.alumnos
+      where id = p_alumno_id and sexo = 'F'
+        and (public.es_entrenador() or id = public.mi_alumno_id())),
+    false
+  );
+$$;
+
+create or replace function public.comparte_sintomas_ciclo(p_alumno_id uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce((
+    select a.comparte_ciclo and p.compartir = 'sintomas' and not p.pausado
+      from public.alumnos a join public.perfil_ciclo p on p.alumno_id = a.id
+     where a.id = p_alumno_id and a.sexo = 'F'
+       and (public.es_entrenador() or a.id = public.mi_alumno_id())
+  ), false);
+$$;
+revoke execute on function public.comparte_ciclo(uuid), public.comparte_sintomas_ciclo(uuid) from public, anon;
+grant execute on function public.comparte_ciclo(uuid), public.comparte_sintomas_ciclo(uuid) to authenticated;
+
+-- ---------- 6. Copiar una semana en un solo paso ----------
+-- Devuelve 'copiado', u 'omitido' si esa semana ya tiene sesiones registradas.
+-- Corre con los permisos de quien la llama (RLS). Si algo falla, no cambia nada.
+create or replace function public.copiar_semana(
+  p_alumno_id uuid,
+  p_semana    date,
+  p_nota      text,
+  p_sesiones  jsonb,
+  p_publicar  boolean
+)
+returns text
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_plan     uuid;
+  v_sesion   jsonb;
+  v_fila     jsonb;
+  v_columnas text;
+  v_carrera  uuid;
+begin
+  if not public.es_entrenador() then
+    raise exception 'Solo el entrenador puede copiar semanas';
+  end if;
+
+  insert into public.planes_semanales (alumno_id, semana_inicio)
+  values (p_alumno_id, p_semana)
+  on conflict (alumno_id, semana_inicio) do nothing;
+
+  select id into v_plan from public.planes_semanales
+   where alumno_id = p_alumno_id and semana_inicio = p_semana
+     for update;
+
+  if exists (
+    select 1 from public.sesiones_registradas r
+      join public.sesiones_planificadas sp on sp.id = r.sesion_planificada_id
+     where sp.plan_id = v_plan
+  ) then
+    return 'omitido';
+  end if;
+
+  if coalesce(jsonb_typeof(p_sesiones), '') <> 'array' then
+    raise exception 'No hay sesiones para copiar';
+  end if;
+  if jsonb_array_length(p_sesiones) = 0 then
+    raise exception 'No hay sesiones para copiar';
+  end if;
+
+  delete from public.sesiones_planificadas where plan_id = v_plan;
+
+  for v_sesion in select value from jsonb_array_elements(p_sesiones) loop
+    -- Se descartan los valores vacíos para que rijan los valores por defecto.
+    select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) into v_fila
+      from jsonb_each(v_sesion) e
+     where e.value <> 'null'::jsonb and e.key not in ('id', 'plan_id', 'competencia_id');
+    v_fila := v_fila || jsonb_build_object('plan_id', v_plan);
+
+    -- La carrera vinculada es la de ESTE alumno en esa fecha (si tiene).
+    if v_sesion ->> 'competencia_id' is not null then
+      v_carrera := null;
+      select c.id into v_carrera from public.competencias c
+       where c.alumno_id = p_alumno_id
+         and c.fecha = (v_sesion ->> 'fecha')::date
+         and c.estado <> 'rechazada'
+       order by (c.estado = 'aprobada') desc, c.prioridad, c.created_at
+       limit 1;
+      if v_carrera is not null then
+        v_fila := v_fila || jsonb_build_object('competencia_id', v_carrera);
+      end if;
+    end if;
+
+    select string_agg(format('%I', a.attname), ', ' order by a.attnum) into v_columnas
+      from pg_catalog.pg_attribute a
+     where a.attrelid = 'public.sesiones_planificadas'::regclass
+       and a.attnum > 0 and not a.attisdropped and a.attgenerated = ''
+       and v_fila ? a.attname::text;
+
+    execute format(
+      'insert into public.sesiones_planificadas (%s) select %s from jsonb_populate_record(null::public.sesiones_planificadas, $1)',
+      v_columnas, v_columnas)
+    using v_fila;
+  end loop;
+
+  update public.planes_semanales
+     set nota_semana  = nullif(trim(p_nota), ''),
+         estado       = case when coalesce(p_publicar, false) then 'publicado' else 'borrador' end,
+         publicado_at = case when coalesce(p_publicar, false) then now() else publicado_at end
+   where id = v_plan;
+
+  return 'copiado';
+end $$;
+revoke execute on function public.copiar_semana(uuid, date, text, jsonb, boolean) from public, anon;
+grant execute on function public.copiar_semana(uuid, date, text, jsonb, boolean) to authenticated;
+
+-- ---------- 7. Notificaciones en un celular compartido ----------
+-- La suscripción queda a nombre de quien tiene la sesión iniciada en ese celular.
+create or replace function public.registrar_push(p_endpoint text, p_p256dh text, p_auth text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Tenés que iniciar sesión';
+  end if;
+  if public.cuenta_inactiva() then
+    raise exception 'Tu cuenta está inactiva';
+  end if;
+  insert into public.push_suscripciones (profile_id, endpoint, p256dh, auth)
+  values (auth.uid(), p_endpoint, p_p256dh, p_auth)
+  on conflict (endpoint) do update
+    set profile_id = excluded.profile_id, p256dh = excluded.p256dh, auth = excluded.auth;
+end $$;
+revoke execute on function public.registrar_push(text, text, text) from public, anon;
+grant execute on function public.registrar_push(text, text, text) to authenticated;
+
+-- ---------- 8. Versión de la base ----------
+create or replace function public.version_base()
+returns integer
+language sql immutable set search_path = ''
+as $$ select 20261229 $$;
+revoke execute on function public.version_base() from public, anon;
+grant execute on function public.version_base() to authenticated;

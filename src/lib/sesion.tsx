@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { emailDesdeCi } from './acceso'
+import { desactivarPush } from './push'
 
 export type Perfil = {
   id: string
@@ -62,6 +63,8 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const salir = useCallback(async () => {
+    // Este celular deja de recibir los avisos de esta cuenta. Si falla o tarda, se sale igual.
+    await Promise.race([desactivarPush().catch(() => {}), new Promise((ok) => setTimeout(ok, 3000))])
     await supabase.auth.signOut()
     setPerfilDe(null)
   }, [])

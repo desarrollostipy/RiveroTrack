@@ -38,6 +38,10 @@ export const ALUMNOS_PRUEBA: AlumnoSeed[] = [
   { ci: null, nombre: 'Rodrigo Cáceres', sexo: 'M', nivel: 'intermedio', objetivo: '21K sub 1:50', nacimiento: '1990-03-14', altura: 181, peso: 79.3 },
 ]
 
+// Marca inequívoca de las fichas de prueba: un id fijo que solo escribe este
+// cargador (la base genera ids al azar y la app no permite cambiarlos).
+export const marcaPrueba = (indice: number) => `00000000-0000-4000-8000-${String(9000001 + indice).padStart(12, '0')}`
+
 // ---------- Aleatorio con semilla (siempre los mismos datos) ----------
 function crearAzar(semillaInicial: number) {
   let semilla = semillaInicial
@@ -136,8 +140,8 @@ export async function cargarAlumnoPrueba(db: SupabaseClient, indice: number, idE
   const lunesActual = lunesDe(hoy)
   const mesActual = hoy.slice(0, 8) + '01'
 
-  const { data: yaEsta } = await db.from('alumnos').select('id').eq('nombre', a.nombre).limit(1)
-  if (yaEsta?.length) return `${a.nombre} ya estaba cargado`
+  const { data: yaEsta } = await ok(db.from('alumnos').select('id').or(`id.eq.${marcaPrueba(indice)},nombre.eq."${a.nombre}"`).limit(1))
+  if (yaEsta?.length) return `Ya había una ficha de ${a.nombre}: no se cargó`
 
   // ----- Acceso -----
   let profileId: string | null = null
@@ -153,6 +157,7 @@ export async function cargarAlumnoPrueba(db: SupabaseClient, indice: number, idE
     db
       .from('alumnos')
       .insert({
+        id: marcaPrueba(indice), // marca de ficha de prueba (ver limpiarDatosPrueba)
         profile_id: profileId,
         ci: a.ci,
         nombre: a.nombre,
@@ -368,14 +373,61 @@ export async function cargarAlumnoPrueba(db: SupabaseClient, indice: number, idE
   return a.nombre
 }
 
-/** Borra los alumnos de prueba (por nombre) y sus accesos. Los reales no se tocan. */
-export async function limpiarDatosPrueba(db: SupabaseClient): Promise<{ alumnos: number; accesos: number }> {
+export type PlanLimpieza = {
+  fichas: { id: string; nombre: string }[]
+  perfiles: { id: string; nombre: string }[]
+  noBorrados: string[] // se parecen a datos de prueba pero no se puede asegurar
+}
+
+/**
+ * Decide qué es de prueba, sin borrar nada. El nombre solo NUNCA alcanza (puede
+ * haber un alumno real homónimo). Hace falta además:
+ *   - un acceso de prueba (CI de prueba y el mismo nombre), o
+ *   - sin acceso: la marca del cargador o la CI de prueba en la ficha.
+ */
+export async function planLimpieza(db: SupabaseClient): Promise<PlanLimpieza> {
   const cis = ALUMNOS_PRUEBA.flatMap((a) => (a.ci ? [a.ci] : []))
-  const { data: perfiles } = await db.from('profiles').select('id').in('ci', cis).eq('rol', 'alumno')
-  const idsPerfiles = (perfiles ?? []).map((p) => p.id)
-  const { data: alumnos } = await db.from('alumnos').select('id, profile_id').in('nombre', ALUMNOS_PRUEBA.map((a) => a.nombre))
-  // Solo los que no tienen acceso o cuyo acceso es de prueba.
-  const ids = (alumnos ?? []).filter((a) => !a.profile_id || idsPerfiles.includes(a.profile_id)).map((a) => a.id)
+  const nombres = ALUMNOS_PRUEBA.map((a) => a.nombre)
+  const marcas = ALUMNOS_PRUEBA.map((_, i) => marcaPrueba(i))
+
+  const { data: perfiles } = await ok(db.from('profiles').select('id, ci, nombre').in('ci', cis).eq('rol', 'alumno'))
+  const conCiDePrueba = perfiles as { id: string; ci: string; nombre: string }[]
+  const dePrueba = conCiDePrueba.filter((p) => ALUMNOS_PRUEBA.some((a) => a.ci === p.ci && a.nombre === p.nombre))
+
+  type Ficha = { id: string; nombre: string; ci: string | null; profile_id: string | null }
+  const columnas = 'id, nombre, ci, profile_id'
+  const consultas = [
+    db.from('alumnos').select(columnas).in('nombre', nombres),
+    db.from('alumnos').select(columnas).in('id', marcas),
+    ...(conCiDePrueba.length ? [db.from('alumnos').select(columnas).in('profile_id', conCiDePrueba.map((p) => p.id))] : []),
+  ]
+  const candidatas = new Map<string, Ficha>()
+  for (const c of consultas) for (const f of (await ok(c)).data as Ficha[]) candidatas.set(f.id, f)
+
+  const esDePrueba = (f: Ficha) => {
+    if (f.profile_id) return dePrueba.some((p) => p.id === f.profile_id && p.nombre === f.nombre)
+    const i = marcas.indexOf(f.id)
+    const a = i >= 0 ? ALUMNOS_PRUEBA[i] : ALUMNOS_PRUEBA.find((x) => x.ci !== null && x.ci === f.ci)
+    return !!a && a.nombre === f.nombre && (!f.ci || f.ci === a.ci)
+  }
+  const todas = [...candidatas.values()]
+  const fichas = todas.filter(esDePrueba)
+  const quedan = todas.filter((f) => !esDePrueba(f))
+  // Un acceso usado por una ficha que se queda, también se queda.
+  const borrables = dePrueba.filter((p) => !quedan.some((f) => f.profile_id === p.id))
+  const sueltos = conCiDePrueba.filter((p) => !borrables.includes(p) && !quedan.some((f) => f.profile_id === p.id))
+
+  return {
+    fichas: fichas.map((f) => ({ id: f.id, nombre: f.nombre })),
+    perfiles: borrables.map((p) => ({ id: p.id, nombre: p.nombre })),
+    noBorrados: [...quedan.map((f) => f.nombre), ...sueltos.map((p) => `${p.nombre} (acceso sin ficha)`)],
+  }
+}
+
+/** Borra los alumnos de prueba y sus accesos. Ante la duda, no borra. */
+export async function limpiarDatosPrueba(db: SupabaseClient): Promise<{ alumnos: number; accesos: number; noBorrados: string[] }> {
+  const { fichas, perfiles, noBorrados } = await planLimpieza(db)
+  const ids = fichas.map((f) => f.id)
   if (ids.length) {
     // Orden necesario: primero lo que tiene "on delete restrict".
     await ok(db.from('sesiones_registradas').delete().in('alumno_id', ids))
@@ -384,6 +436,6 @@ export async function limpiarDatosPrueba(db: SupabaseClient): Promise<{ alumnos:
     await ok(db.from('mediciones').delete().in('alumno_id', ids))
     await ok(db.from('alumnos').delete().in('id', ids)) // arrastra planes, ciclos, etc.
   }
-  for (const id of idsPerfiles) await db.auth.admin.deleteUser(id)
-  return { alumnos: ids.length, accesos: idsPerfiles.length }
+  for (const p of perfiles) await ok(db.auth.admin.deleteUser(p.id))
+  return { alumnos: ids.length, accesos: perfiles.length, noBorrados }
 }

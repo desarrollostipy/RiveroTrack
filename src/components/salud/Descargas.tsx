@@ -16,8 +16,17 @@ import {
 } from '../../lib/descargas'
 import { supabase } from '../../lib/supabase'
 import { AreaTexto, Anillo, Boton, Campo, Hoja, MensajeError, Opciones, Tarjeta, Titulo } from '../ui'
+import { Icono } from '../Iconos'
 
-const TEXTO_TIPO: Record<TipoDescarga, string> = { fisio: '🩺 Fisio', masaje: '💆 Masaje', otra: '✨ Otra' }
+const TEXTO_TIPO: Record<TipoDescarga, string> = { fisio: 'Fisio', masaje: 'Masaje', otra: 'Otra' }
+
+// Colores del sistema según el nivel (claro y oscuro).
+const NIVEL = {
+  sin_dato: { etiqueta: 'bg-suave text-texto-2', anillo: 'var(--color-texto-2)' },
+  ok: { etiqueta: 'bg-ok/12 text-ok', anillo: 'var(--color-ok)' },
+  cerca: { etiqueta: 'bg-parcial/20 text-parcial-tinta', anillo: 'var(--color-parcial)' },
+  toca: { etiqueta: 'bg-mal/12 text-mal', anillo: 'var(--color-mal)' },
+} as const
 
 /**
  * Carga acumulada: km desde la última descarga muscular contra el límite del alumno.
@@ -35,7 +44,7 @@ export function CargaAcumulada({ alumnoId, nombre, modo, onCambio }: { alumnoId:
   if (!carga)
     return (
       <Tarjeta>
-        <Titulo>💆 Carga acumulada</Titulo>
+        <Titulo>Carga acumulada</Titulo>
         <p className="text-sm text-texto-2">Falta activar esta función en la base de datos (SQL de carga acumulada).</p>
       </Tarjeta>
     )
@@ -65,16 +74,20 @@ export function CargaAcumulada({ alumnoId, nombre, modo, onCambio }: { alumnoId:
 
   return (
     <Tarjeta>
-      <Titulo>💆 Carga acumulada</Titulo>
+      <Titulo>
+        <span className="flex items-center gap-2">
+          <Icono n="pulso" className="text-azul" /> Carga acumulada
+        </span>
+      </Titulo>
       <div className="flex items-center gap-4">
-        <Anillo pct={e.nivel === 'sin_dato' ? 0 : Math.min(1, e.pct)} tam={96} grosor={10} color={e.color} fondo="var(--color-borde)">
+        <Anillo pct={e.nivel === 'sin_dato' ? 0 : Math.min(1, e.pct)} tam={96} grosor={10} color={NIVEL[e.nivel as keyof typeof NIVEL].anillo} fondo="var(--color-borde)">
           <span className="flex flex-col items-center leading-none">
-            <b className="font-mono text-xl">{formatoKm(carga.km)}</b>
-            <span className="text-[0.65rem] text-texto-2">km</span>
+            <b className="font-titulo text-xl font-bold">{formatoKm(carga.km)}</b>
+            <span className="text-xs text-texto-2">km</span>
           </span>
         </Anillo>
         <div className="min-w-0 flex-1">
-          <span className="inline-block rounded-full px-2 py-0.5 text-xs font-bold" style={{ color: e.color, background: `color-mix(in oklab, ${e.color} 15%, transparent)` }}>
+          <span className={`inline-block rounded-md px-2 py-0.5 text-sm font-semibold ${NIVEL[e.nivel as keyof typeof NIVEL].etiqueta}`}>
             {e.texto}
           </span>
           <p className="mt-1 text-sm">
@@ -96,12 +109,12 @@ export function CargaAcumulada({ alumnoId, nombre, modo, onCambio }: { alumnoId:
       </div>
 
       {recomendada && (
-        <p className="mt-3 rounded-xl bg-[#FF6B6B]/10 px-3 py-2 text-sm font-semibold text-[#FF6B6B]">
-          💆 {esEntrenador ? 'Ya le recomendaste' : 'Tu entrenador te recomendó'} una descarga el {formatoFecha(carga.recomendada_el!)}.
+        <p className="mt-3 rounded-xl bg-mal/10 px-3 py-2 text-sm font-semibold text-mal">
+          {esEntrenador ? 'Ya le recomendaste' : 'Tu entrenador te recomendó'} una descarga el {formatoFecha(carga.recomendada_el!)}.
         </p>
       )}
       {!recomendada && e.nivel === 'toca' && !esEntrenador && (
-        <p className="mt-3 rounded-xl bg-[#FF6B6B]/10 px-3 py-2 text-sm font-semibold text-[#FF6B6B]">Pasaste tu límite: es buen momento para una descarga con la fisio. Consultalo con tu entrenador.</p>
+        <p className="mt-3 rounded-xl bg-mal/10 px-3 py-2 text-sm font-semibold text-mal">Pasaste tu límite: es buen momento para una descarga con la fisio. Consultalo con tu entrenador.</p>
       )}
 
       <MensajeError>{error}</MensajeError>
@@ -109,16 +122,16 @@ export function CargaAcumulada({ alumnoId, nombre, modo, onCambio }: { alumnoId:
 
       <div className="mt-3 flex flex-col gap-2">
         {esEntrenador && (
-          <Boton variante={e.nivel === 'cerca' || e.nivel === 'toca' ? 'primario' : 'borde'} onClick={recomendar} disabled={enviando}>
-            {enviando ? 'Enviando…' : recomendada ? '💬 Recordarle la descarga' : '💬 Recomendar descarga'}
+          <Boton className="flex items-center justify-center gap-2" variante={e.nivel === 'cerca' || e.nivel === 'toca' ? 'primario' : 'borde'} onClick={recomendar} disabled={enviando}>
+            <Icono n="chat" /> {enviando ? 'Enviando…' : recomendada ? 'Recordarle la descarga' : 'Recomendar descarga'}
           </Boton>
         )}
-        <Boton variante={esEntrenador ? 'borde' : 'primario'} onClick={() => setRegistrar(true)}>
-          ✅ {e.nivel === 'sin_dato' ? (esEntrenador ? 'Registrar la última descarga' : 'Registrar mi última descarga') : esEntrenador ? 'Registrar descarga hecha' : 'Ya hice la descarga'}
+        <Boton className="flex items-center justify-center gap-2" variante={esEntrenador ? 'borde' : 'primario'} onClick={() => setRegistrar(true)}>
+          <Icono n="ok" /> {e.nivel === 'sin_dato' ? (esEntrenador ? 'Registrar la última descarga' : 'Registrar mi última descarga') : esEntrenador ? 'Registrar descarga hecha' : 'Ya hice la descarga'}
         </Boton>
         {esEntrenador && (
-          <Boton variante="texto" onClick={() => setUmbralAbierto(true)}>
-            ⚙️ Cambiar el límite ({carga.umbral_km} km)
+          <Boton className="flex items-center justify-center gap-2" variante="texto" onClick={() => setUmbralAbierto(true)}>
+            <Icono n="ajustes" /> Cambiar el límite ({carga.umbral_km} km)
           </Boton>
         )}
       </div>
@@ -131,12 +144,12 @@ export function CargaAcumulada({ alumnoId, nombre, modo, onCambio }: { alumnoId:
               <li key={d.id} className="flex items-center justify-between gap-2 py-1.5">
                 <span>
                   <span className="font-mono">{formatoFecha(d.fecha)}</span>{' '}
-                  {d.estado === 'recomendada' ? <span className="text-texto-2">💬 recomendada</span> : <b>{d.tipo ? TEXTO_TIPO[d.tipo] : 'Descarga'}</b>}
+                  {d.estado === 'recomendada' ? <span className="text-texto-2">recomendada</span> : <b>{d.tipo ? TEXTO_TIPO[d.tipo] : 'Descarga'}</b>}
                   {d.km ? <span className="text-texto-2"> · {formatoKm(d.km)} km</span> : null}
                   {d.nota && <span className="block text-xs text-texto-2">{d.nota}</span>}
                 </span>
                 {(esEntrenador || d.estado === 'hecha') && (
-                  <button type="button" className="text-xs font-semibold text-mal" onClick={() => borrar(d.id)} aria-label={`Borrar la del ${formatoFecha(d.fecha)}`}>
+                  <button type="button" className="min-h-11 min-w-11 text-xs font-semibold text-mal" onClick={() => borrar(d.id)} aria-label={`Borrar la del ${formatoFecha(d.fecha)}`}>
                     Borrar
                   </button>
                 )}
@@ -236,7 +249,7 @@ export function FormUmbral({ abierta, alumnoIds, actual, onCerrar, onGuardado }:
               type="button"
               aria-pressed={km === u}
               onClick={() => setValor(String(u))}
-              className={`min-h-11 rounded-full border px-4 font-mono font-semibold ${km === u ? 'boton-accion border-transparent' : 'border-borde bg-superficie'}`}
+              className={`min-h-11 rounded-lg border px-4 font-mono font-semibold ${km === u ? 'boton-accion border-transparent' : 'border-borde bg-superficie'}`}
             >
               {u} km
             </button>
@@ -257,17 +270,15 @@ export function AvisoDescarga({ alumnoId }: { alumnoId: string }) {
   const e = estadoCarga(carga)
   if (!carga.recomendada_el && e.nivel !== 'toca') return null
   return (
-    <Link to="/salud?tab=carga" className="flex items-center gap-3 rounded-2xl border border-[#FF6B6B]/40 bg-[#FF6B6B]/10 px-4 py-3">
-      <span className="text-3xl" aria-hidden="true">
-        💆
-      </span>
+    <Link to="/salud?tab=carga" className="flex items-center gap-3 rounded-3xl border border-mal/40 bg-mal/10 px-4 py-3">
+      <Icono n="alerta" tam={26} className="text-mal" />
       <span className="flex-1">
         <span className="block font-semibold">{carga.recomendada_el ? 'Tu entrenador te recomienda una descarga' : 'Toca una descarga muscular'}</span>
         <span className="block text-sm text-texto-2">
           Llevás {formatoKm(carga.km)} km {carga.ultima_descarga ? 'desde la última' : 'en 4 semanas'} (límite {carga.umbral_km} km).
         </span>
       </span>
-      <span aria-hidden="true">›</span>
+      <Icono n="derecha" />
     </Link>
   )
 }

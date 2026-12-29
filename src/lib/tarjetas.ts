@@ -40,8 +40,8 @@ const CELESTE = '#7EA6FF'
 const VERDE = '#3DBE7A'
 const EMOJI = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"'
 const TITULO = (peso: number, px: number) => `${peso} ${px}px Archivo, ${EMOJI}, sans-serif`
-const TEXTO = (peso: number, px: number) => `${peso} ${px}px "IBM Plex Sans", ${EMOJI}, sans-serif`
-const MONO = (peso: number, px: number) => `${peso} ${px}px "IBM Plex Mono", ${EMOJI}, monospace`
+const TEXTO = (peso: number, px: number) => `${peso} ${px}px Archivo, ${EMOJI}, sans-serif`
+const MONO = (peso: number, px: number) => `${peso} ${px}px Archivo, ${EMOJI}, sans-serif`
 
 // sobreAcento: color del texto encima de un recuadro del color de acento.
 type Paleta = { texto: string; suave: string; acento: string; acentoSuave: string; panel: string; logo: string; sombra: boolean; sobreAcento: string }
@@ -98,8 +98,8 @@ async function lienzo(d: Diseno) {
   await Promise.all([
     document.fonts.load('800 120px Archivo'),
     document.fonts.load('700 48px Archivo'),
-    document.fonts.load('500 36px "IBM Plex Sans"'),
-    document.fonts.load('600 40px "IBM Plex Mono"'),
+    document.fonts.load('500 36px Archivo'),
+    document.fonts.load('600 40px Archivo'),
   ]).catch(() => {})
   const p = PALETAS[estilo]
   const c = document.createElement('canvas')

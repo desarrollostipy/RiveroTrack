@@ -8,6 +8,7 @@ import { leerBloques, resumenBloque } from '../lib/pista'
 import { DISCIPLINAS, disciplinaDe, textoDistanciaComp, textoRitmoComp } from '../lib/disciplinas'
 import { kmCorridos } from '../lib/extras'
 import { textoDistanciaRep, textoTiempo } from '../lib/intervalos'
+import { Icono } from './Iconos'
 import { Boton, Hoja, MensajeOk, Pestanas } from './ui'
 
 const SENSACION = ['', '😣 Muy mal', '😕 Mal', '🙂 Normal', '😄 Bien', '🤩 Excelente']
@@ -108,7 +109,7 @@ export function BotonCompartir({
   generar,
   nombreArchivo,
   texto = '#RiveroTrack 🏃',
-  etiqueta = '📤 Compartir',
+  etiqueta = 'Compartir',
   variante = 'borde',
   className = '',
   permitirFoto = false,
@@ -187,7 +188,7 @@ export function BotonCompartir({
   function descargar() {
     if (!blob) return
     descargarImagen(blob, nombreArchivo)
-    setAviso('✓ Imagen guardada: la encontrás en Descargas o en tu Galería (carpeta Download).')
+    setAviso('Imagen guardada: la encontrás en Descargas o en tu Galería (carpeta Download).')
   }
 
   function cerrar() {
@@ -204,16 +205,21 @@ export function BotonCompartir({
 
   return (
     <>
-      <Boton variante={variante} onClick={() => setAbierta(true)} disabled={abierta && generando} className={className}>
-        {etiqueta}
+      <Boton
+        variante={variante}
+        onClick={() => setAbierta(true)}
+        disabled={abierta && generando}
+        className={`flex items-center justify-center gap-2 ${className}`}
+      >
+        <Icono n="compartir" tam={20} /> {etiqueta.replace(/^(📤|📸)\s*/u, '')}
       </Boton>
       <Hoja titulo="Compartir o descargar" abierta={abierta} onCerrar={cerrar}>
-        <Pestanas valor={formato} onChange={elegirFormato} opciones={FORMATOS} />
+        <Pestanas valor={formato} onChange={elegirFormato} opciones={FORMATOS.map((f) => ({ valor: f.valor, texto: f.texto.replace(/^\P{L}+/u, '') }))} />
         {permitirFoto && (
           <div className="flex gap-2">
             <input ref={entradaFoto} type="file" accept="image/*" className="hidden" onChange={(e) => (elegirFoto(e.target.files?.[0]), (e.target.value = ''))} />
-            <Boton variante={foto ? 'borde' : 'primario'} className="flex-1" onClick={() => entradaFoto.current?.click()}>
-              📷 {foto ? 'Cambiar foto' : 'Agregar mi foto'}
+            <Boton variante={foto ? 'borde' : 'primario'} className="flex flex-1 items-center justify-center gap-2" onClick={() => entradaFoto.current?.click()}>
+              <Icono n="camara" tam={20} /> {foto ? 'Cambiar foto' : 'Agregar mi foto'}
             </Boton>
             {foto && (
               <Boton variante="texto" onClick={() => setFoto(null)}>
@@ -231,10 +237,10 @@ export function BotonCompartir({
                 role="radio"
                 aria-checked={estilo === e.valor}
                 onClick={() => elegir(e.valor)}
-                className="flex flex-1 flex-col items-center gap-1 text-[0.7rem] font-semibold"
+                className="flex flex-1 flex-col items-center gap-1 text-xs font-semibold"
               >
                 <span
-                  className={`h-11 w-11 rounded-2xl border-2 transition-transform ${estilo === e.valor ? 'scale-110 border-volt shadow-[0_0_14px_-2px_rgba(200,255,61,0.7)]' : 'border-borde'}`}
+                  className={`h-11 w-11 rounded-xl border-2 transition-transform ${estilo === e.valor ? 'scale-110 border-azul ring-2 ring-azul' : 'border-borde'}`}
                   style={{ background: e.muestra }}
                 />
                 <span className={estilo === e.valor ? 'text-tinta' : 'text-texto-2'}>{e.texto}</span>
@@ -254,16 +260,16 @@ export function BotonCompartir({
           <p className="text-center text-xs text-texto-2">Ideal para pegarla encima de una foto en tus historias de Instagram.</p>
         )}
         <div className="grid grid-cols-2 gap-2">
-          <Boton onClick={descargar} disabled={!blob || generando}>
-            ⬇️ Descargar
+          <Boton className="flex items-center justify-center gap-2" onClick={descargar} disabled={!blob || generando}>
+            <Icono n="descargar" tam={20} /> Descargar
           </Boton>
-          <Boton variante="borde" onClick={compartir} disabled={!blob || generando}>
-            📤 Compartir
+          <Boton variante="borde" className="flex items-center justify-center gap-2" onClick={compartir} disabled={!blob || generando}>
+            <Icono n="compartir" tam={20} /> Compartir
           </Boton>
         </div>
         <p className="-mt-1 text-center text-xs text-texto-2">Descargar la guarda en tu celular. Compartir la manda directo a WhatsApp, Instagram…</p>
         <MensajeOk>{aviso}</MensajeOk>
-        <p className="text-center text-xs text-texto-2">Usá #RiveroTrack al publicar 💙</p>
+        <p className="text-center text-xs text-texto-2">Usá #RiveroTrack al publicar.</p>
       </Hoja>
     </>
   )

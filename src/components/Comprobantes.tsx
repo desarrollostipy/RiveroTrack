@@ -1,3 +1,4 @@
+import { Icono } from './Iconos'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { mensajeError } from '../lib/consultas'
@@ -12,9 +13,9 @@ type ConAlumno = Comprobante & { alumnos: { nombre: string } | { nombre: string 
 const nombreDe = (c: ConAlumno) => (Array.isArray(c.alumnos) ? c.alumnos[0]?.nombre : c.alumnos?.nombre) ?? 'Alumno'
 
 export const ESTADO_COMPROBANTE = {
-  pendiente: { texto: '⏳ En revisión', clase: 'bg-parcial/25 text-tinta' },
-  aprobado: { texto: '✓ Aprobado', clase: 'bg-ok/15 text-ok' },
-  rechazado: { texto: '✕ Rechazado', clase: 'bg-mal/10 text-mal' },
+  pendiente: { texto: 'En revisión', clase: 'bg-parcial/20 text-parcial-tinta' },
+  aprobado: { texto: 'Aprobado', clase: 'bg-ok/12 text-ok' },
+  rechazado: { texto: 'Rechazado', clase: 'bg-mal/12 text-mal' },
 } as const
 
 /** Botón que abre el comprobante (link temporal: el archivo es privado). */
@@ -27,8 +28,9 @@ export function VerArchivo({ ruta }: { ruta: string }) {
     if (url) window.open(url, '_blank', 'noopener,noreferrer')
   }
   return (
-    <Boton variante="borde" onClick={abrir} disabled={abriendo}>
-      {abriendo ? 'Abriendo…' : '🧾 Ver comprobante'}
+    <Boton variante="borde" className="flex items-center justify-center gap-2" onClick={abrir} disabled={abriendo}>
+      <Icono n="recibo" tam={20} />
+      {abriendo ? 'Abriendo…' : 'Ver comprobante'}
     </Boton>
   )
 }
@@ -80,14 +82,14 @@ export function RevisarComprobantes({ onCambio }: { onCambio?: () => void }) {
   if (!lista.length) return null
   return (
     <Tarjeta className="border-2 border-azul">
-      <Titulo>🧾 Comprobantes por revisar ({lista.length})</Titulo>
+      <Titulo>Comprobantes por revisar ({lista.length})</Titulo>
       <MensajeError>{error}</MensajeError>
-      <ul className="flex flex-col gap-3">
+      <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
         {lista.map((c) => {
           const meses = cuotas.filter((q) => c.cuota_ids.includes(q.id))
           const debe = meses.reduce((t, q) => t + q.monto, 0)
           return (
-            <li key={c.id} className="rounded-2xl bg-fondo p-3">
+            <li key={c.id} className="flex flex-col rounded-2xl bg-fondo p-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold">{nombreDe(c)}</p>
@@ -98,8 +100,10 @@ export function RevisarComprobantes({ onCambio }: { onCambio?: () => void }) {
                 </div>
                 <p className="shrink-0 text-right font-mono font-bold">{formatoGs(c.monto)}</p>
               </div>
-              {debe > 0 && debe !== c.monto && <p className="mt-1 text-sm font-semibold text-[#9A6B00]">⚠️ Las cuotas suman {formatoGs(debe)}</p>}
-              <div className="mt-2 grid grid-cols-2 gap-2">
+              {debe > 0 && debe !== c.monto && <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-parcial-tinta">
+                  <Icono n="alerta" tam={16} /> Las cuotas suman {formatoGs(debe)}
+                </p>}
+              <div className="mt-auto grid grid-cols-2 gap-2 pt-2">
                 <div className="col-span-2 grid">
                   <VerArchivo ruta={c.archivo} />
                 </div>
@@ -107,7 +111,7 @@ export function RevisarComprobantes({ onCambio }: { onCambio?: () => void }) {
                   Rechazar
                 </Boton>
                 <Boton disabled={trabajando === c.id} onClick={() => aprobar(c)}>
-                  ✓ Aprobar
+                  Aprobar
                 </Boton>
               </div>
             </li>

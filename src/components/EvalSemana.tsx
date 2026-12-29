@@ -4,6 +4,10 @@ import { mensajeError } from '../lib/consultas'
 import { borrarEvalSemana, cargarEvalSemanas, guardarEvalSemana, RESULTADO_SEMANA, type EvalSemana } from '../lib/evaluacionSemana'
 import type { Resultado } from '../lib/tipos'
 import { AreaTexto, Boton, MensajeError } from './ui'
+import { Icono } from './Iconos'
+import { MarcaEstado } from './Semana'
+
+const CLASE_ELEGIDO = { cumplio: 'bg-ok text-sobre-ok', parcial: 'bg-parcial/25 text-parcial-tinta', no_cumplio: 'bg-mal text-sobre-mal' } as const
 
 /** Evaluar la semana: resultado + comentario. Le llega un aviso al alumno. */
 export function FormEvalSemana({
@@ -48,9 +52,12 @@ export function FormEvalSemana({
   }
 
   return (
-    <fieldset className="flex flex-col gap-3 rounded-2xl border-2 border-azul/30 bg-azul/5 p-3">
-      <legend className="px-1 font-titulo font-extrabold">📋 Evaluación de la semana</legend>
-      {ev?.leida_at && <p className="text-xs text-ok">✓ {nombre.split(' ')[0]} ya la leyó.</p>}
+    <fieldset className="flex flex-col gap-3 rounded-2xl border border-borde bg-fondo p-3">
+      <legend className="px-1 font-titulo font-bold">Evaluación de la semana</legend>
+      {ev?.leida_at && <p className="text-xs text-ok">
+        <Icono n="ok" tam={14} className="mr-1 inline align-text-bottom" />
+        {nombre.split(' ')[0]} ya la leyó.
+      </p>}
       <div className="grid grid-cols-3 gap-2">
         {(Object.keys(RESULTADO_SEMANA) as Resultado[]).map((valor) => (
           <button
@@ -58,15 +65,17 @@ export function FormEvalSemana({
             type="button"
             aria-pressed={resultado === valor}
             onClick={() => (setResultado(valor), setOk(''))}
-            className={`min-h-12 rounded-xl border-2 text-sm font-bold ${resultado === valor ? `${RESULTADO_SEMANA[valor].clase} border-marino` : 'border-borde bg-superficie text-tinta'}`}
+            className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl border-2 py-1 text-sm font-bold ${resultado === valor ? `${CLASE_ELEGIDO[valor]} border-tinta` : 'border-borde bg-superficie text-tinta hover:border-azul'}`}
           >
+            <MarcaEstado estado={valor} />
             {RESULTADO_SEMANA[valor].texto}
           </button>
         ))}
       </div>
       {!resultado && sugerido && (
         <button type="button" onClick={() => setResultado(sugerido)} className="self-start text-left text-sm font-semibold text-azul">
-          💡 Según los números: {RESULTADO_SEMANA[sugerido].texto} (tocá para usarlo)
+          <Icono n="info" tam={16} className="mr-1.5 inline align-text-bottom" />
+          Según los números: {RESULTADO_SEMANA[sugerido].texto} (tocá para usarlo)
         </button>
       )}
       <AreaTexto
@@ -79,7 +88,9 @@ export function FormEvalSemana({
         onChange={(e) => (setComentario(e.target.value), setOk(''))}
       />
       <MensajeError>{error}</MensajeError>
-      {ok && <p className="text-sm font-semibold text-ok">✓ {ok}</p>}
+      {ok && <p role="status" className="flex items-center gap-1.5 text-sm font-semibold text-ok">
+          <Icono n="ok" tam={16} /> {ok}
+        </p>}
       <div className="flex gap-2">
         <Boton className="flex-1" onClick={guardar} disabled={guardando}>
           {guardando ? 'Guardando…' : ev ? 'Actualizar evaluación' : 'Guardar evaluación'}
@@ -120,13 +131,16 @@ export function EvalSemanaAlumno({ alumnoId, lunes }: { alumnoId: string; lunes:
   const r = RESULTADO_SEMANA[ev.resultado]
   return (
     <section className="rounded-3xl border-2 bg-superficie p-4" style={{ borderColor: r.color }}>
-      <p className="text-xs font-bold uppercase tracking-widest text-texto-2">📋 Evaluación de tu semana</p>
+      <p className="text-sm text-texto-2">Evaluación de tu semana</p>
       <p className="mt-1 flex items-center gap-2">
-        <span className={`rounded-full px-3 py-1 font-bold ${r.clase}`}>
-          {r.emoji} {r.texto}
+        <span className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold ${CLASE_ELEGIDO[ev.resultado]}`}>
+          <MarcaEstado estado={ev.resultado} /> {r.texto}
         </span>
       </p>
-      {ev.comentario && <p className="mt-2 whitespace-pre-line rounded-xl bg-fondo px-3 py-2 text-sm">💬 {ev.comentario}</p>}
+      {ev.comentario && <p className="mt-2 whitespace-pre-line rounded-xl bg-fondo px-3 py-2 text-sm">
+          <Icono n="chat" tam={16} className="mr-1.5 inline align-text-bottom text-azul" />
+          {ev.comentario}
+        </p>}
     </section>
   )
 }

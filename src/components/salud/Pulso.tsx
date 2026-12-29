@@ -6,6 +6,7 @@ import { formatoDuracion, formatoFecha, leerNumero } from '../../lib/formato'
 import { pulsoMaximo, tiempoEnZonas, zonasPulso } from '../../lib/salud'
 import type { Alumno, Split } from '../../lib/tipos'
 import { Boton, Campo, MensajeError, Tarjeta, Titulo, Vacio } from '../ui'
+import { Icono } from '../Iconos'
 
 type SesionPulso = {
   id: string
@@ -58,7 +59,7 @@ export function ZonasPulso({ alumno, modo, onCambio }: { alumno: Alumno; modo: '
   }
 
   return (
-    <Tarjeta>
+    <Tarjeta className="@container">
       <Titulo
         accion={
           <Boton variante="texto" onClick={() => setEditando(!editando)}>
@@ -66,12 +67,14 @@ export function ZonasPulso({ alumno, modo, onCambio }: { alumno: Alumno; modo: '
           </Boton>
         }
       >
-        ❤️ Zonas de pulso
+        <span className="flex items-center gap-2">
+          <Icono n="corazon" className="text-azul" /> Zonas de pulso
+        </span>
       </Titulo>
 
       {editando && (
         <div className="mb-3 flex flex-col gap-2 rounded-2xl bg-fondo p-3">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 items-start gap-2">
             <Campo id="fc-max" label="Pulso máximo" inputMode="numeric" value={fcMax} onChange={(e) => setFcMax(e.target.value)} />
             <Campo id="fc-reposo" label="Reposo (opcional)" inputMode="numeric" value={fcReposo} onChange={(e) => setFcReposo(e.target.value)} />
           </div>
@@ -86,7 +89,8 @@ export function ZonasPulso({ alumno, modo, onCambio }: { alumno: Alumno; modo: '
       {!zonas || !max ? (
         <Vacio>Cargá el pulso máximo (o la fecha de nacimiento en la ficha) para ver las zonas.</Vacio>
       ) : (
-        <>
+        <div className="grid items-start gap-x-5 @2xl:grid-cols-2">
+          <div className="min-w-0">
           <p className="mb-2 text-sm text-texto-2">
             Máximo <b className="text-tinta">{max.valor} ppm</b>
             {max.estimado ? ' (estimado por la edad)' : ''}
@@ -95,7 +99,7 @@ export function ZonasPulso({ alumno, modo, onCambio }: { alumno: Alumno; modo: '
           <ul className="flex flex-col gap-1.5">
             {[...zonas].reverse().map((z) => (
               <li key={z.numero} className="flex items-center gap-3 rounded-xl bg-fondo p-2">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-titulo font-extrabold text-white" style={{ background: z.color }}>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-titulo font-bold text-white" style={{ background: z.color }}>
                   Z{z.numero}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -109,7 +113,9 @@ export function ZonasPulso({ alumno, modo, onCambio }: { alumno: Alumno; modo: '
             ))}
           </ul>
 
-          <p className="mb-1.5 mt-4 text-sm font-semibold text-texto-2">Tiempo en cada zona · últimas sesiones</p>
+          </div>
+          <div className="min-w-0">
+          <p className="mb-1.5 mt-4 text-sm font-semibold text-texto-2 @2xl:mt-0">Tiempo en cada zona · últimas sesiones</p>
           {!sesiones ? null : sesiones.length === 0 ? (
             <Vacio>Las sesiones con pulso van a aparecer acá.</Vacio>
           ) : (
@@ -125,7 +131,7 @@ export function ZonasPulso({ alumno, modo, onCambio }: { alumno: Alumno; modo: '
                       </span>
                       <span className="shrink-0 text-xs text-texto-2">{porKm ? 'por km' : `prom. ${s.fc_prom} ppm`}</span>
                     </p>
-                    <div className="flex h-4 overflow-hidden rounded-full bg-borde" role="img" aria-label={zonas.map((z, i) => `Z${z.numero}: ${formatoDuracion(seg[i])}`).join(', ')}>
+                    <div className="flex h-4 overflow-hidden rounded-sm bg-borde" role="img" aria-label={zonas.map((z, i) => `Z${z.numero}: ${formatoDuracion(seg[i])}`).join(', ')}>
                       {total > 0 &&
                         zonas.map((z, i) =>
                           seg[i] ? <div key={z.numero} style={{ width: `${(100 * seg[i]) / total}%`, background: z.color }} title={`Z${z.numero}: ${formatoDuracion(seg[i])}`} /> : null,
@@ -136,7 +142,8 @@ export function ZonasPulso({ alumno, modo, onCambio }: { alumno: Alumno; modo: '
               })}
             </ul>
           )}
-        </>
+          </div>
+        </div>
       )}
     </Tarjeta>
   )

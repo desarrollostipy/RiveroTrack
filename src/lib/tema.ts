@@ -18,7 +18,7 @@ const sistemaOscuro = () => window.matchMedia?.('(prefers-color-scheme: dark)').
 export function aplicarTema(pref: PreferenciaTema = preferenciaTema()) {
   const oscuro = pref === 'oscuro' || (pref === 'auto' && sistemaOscuro())
   document.documentElement.dataset.theme = oscuro ? 'oscuro' : 'claro'
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', oscuro ? '#060A17' : '#F2F4FA')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', oscuro ? '#071430' : '#F3F6FB')
 }
 
 export function guardarTema(pref: PreferenciaTema) {

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { formatoKm, leerDuracion } from '../lib/formato'
 import { textoDistanciaRep, textoTiempo } from '../lib/intervalos'
 import { DISTANCIAS_PISTA, metrosRecuperacion, resumenBloque, resumenPista, textoBloque, totalRep, tramos, type BloquePista, type RecModo } from '../lib/pista'
 import { Anillo, Boton, lanzarConfeti } from './ui'
+import { Icono } from './Iconos'
 
 type RepUI = { vueltas: string[]; rec: string }
 type BloqueUI = { clave: number; distancia_m: number; reps: RepUI[]; rec_modo: RecModo | null; rec_m: string }
@@ -77,12 +79,13 @@ export function EditorPista({ inicial, onChange }: { inicial: BloquePista[]; onC
         <button
           type="button"
           onClick={() => setEnVivo(true)}
-          className="boton-accion flex min-h-14 items-center justify-center gap-2 rounded-2xl text-base font-bold"
+          className="boton-accion flex min-h-14 items-center justify-center gap-2 rounded-xl px-3 text-base font-bold"
         >
-          🏟️ Modo pista: cargar vuelta por vuelta en pantalla grande
+          <Icono n="cronometro" /> Modo pista: cargar vuelta por vuelta en pantalla grande
         </button>
       )}
-      {enVivo && (
+      {/* Portal a #root (no a body: index.css oculta lo que quede fuera): así el panel fijo no queda encerrado en la tarjeta. */}
+      {enVivo && createPortal(
         <ModoPista
           bloques={bloques}
           onVuelta={(clave, i, k, texto) =>
@@ -90,7 +93,8 @@ export function EditorPista({ inicial, onChange }: { inicial: BloquePista[]; onC
           }
           onRec={(clave, i, texto) => cambiar(clave, (x) => ({ ...x, reps: x.reps.map((y, j) => (j === i ? { ...y, rec: texto } : y)) }))}
           onCerrar={() => setEnVivo(false)}
-        />
+        />,
+        document.getElementById('root')!,
       )}
       {bloques.map((b) => {
         const t = tramos(b.distancia_m)
@@ -98,7 +102,7 @@ export function EditorPista({ inicial, onChange }: { inicial: BloquePista[]; onC
         return (
           <div key={b.clave} className="rounded-xl border border-borde bg-superficie p-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="font-titulo text-lg font-extrabold">
+              <p className="font-titulo text-lg font-bold">
                 {b.reps.length} × {textoDistanciaRep(b.distancia_m)}
               </p>
               <div className="flex gap-1">
@@ -122,7 +126,7 @@ export function EditorPista({ inicial, onChange }: { inicial: BloquePista[]; onC
                   <li key={i} className="flex flex-wrap items-end gap-1.5 border-t border-borde pt-2 first:border-0 first:pt-0">
                     <span className="w-4 self-center text-sm font-bold text-texto-2">{i + 1}</span>
                     {t.map((m, k) => (
-                      <label key={k} className="flex w-[3.6rem] flex-col text-[0.65rem] text-texto-2">
+                      <label key={k} className="flex w-[3.6rem] flex-col text-xs text-texto-2">
                         {t.length > 1 ? `V${k + 1} · ${m}` : `${m} m`}
                         <input
                           inputMode="numeric"
@@ -140,13 +144,13 @@ export function EditorPista({ inicial, onChange }: { inicial: BloquePista[]; onC
                       </label>
                     ))}
                     {t.length > 1 && (
-                      <span className="flex min-h-11 min-w-11 flex-col justify-end text-[0.65rem] text-texto-2">
+                      <span className="flex min-h-11 min-w-11 flex-col justify-end text-xs text-texto-2">
                         Total
                         <b className="font-mono text-base text-tinta">{tot ? textoTiempo(tot) : '—'}</b>
                       </span>
                     )}
                     {i < b.reps.length - 1 && (
-                      <label className="ml-auto flex w-[3.6rem] flex-col text-[0.65rem] text-pista">
+                      <label className="ml-auto flex w-[3.6rem] flex-col text-xs text-pista">
                         Recup.
                         <input
                           inputMode="numeric"
@@ -177,13 +181,15 @@ export function EditorPista({ inicial, onChange }: { inicial: BloquePista[]; onC
               </button>
             )}
             {b.reps.length > 1 && <ModoRecuperacion b={b} onCambiar={(rec_modo, rec_m) => cambiar(b.clave, (x) => ({ ...x, rec_modo, rec_m }))} />}
-            {res && <p className="mt-2 rounded-lg bg-azul/10 px-3 py-2 text-sm font-semibold text-azul">📊 {textoBloque(aBloques([b])[0])}</p>}
+            {res && <p className="mt-2 rounded-lg bg-azul/10 px-3 py-2 text-sm font-semibold text-azul">{textoBloque(aBloques([b])[0])}</p>}
           </div>
         )
       })}
 
       <div className="rounded-xl border border-dashed border-azul/50 p-3">
-        <p className="mb-2 text-sm font-semibold">+ Agregar bloque</p>
+        <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+          <Icono n="sumar" tam={16} /> Agregar bloque
+        </p>
         <div className="flex items-end gap-2">
           <label className="flex w-16 flex-col text-xs font-medium">
             Cantidad
@@ -214,7 +220,7 @@ export function EditorPista({ inicial, onChange }: { inicial: BloquePista[]; onC
               type="button"
               aria-pressed={!otra && distancia === m}
               onClick={() => (setDistancia(m), setOtra(''))}
-              className={`min-h-11 rounded-full border px-3 text-sm font-semibold ${!otra && distancia === m ? 'border-transparent bg-azul text-sobre-azul' : 'border-borde bg-superficie'}`}
+              className={`min-h-11 rounded-lg border px-3 text-sm font-semibold ${!otra && distancia === m ? 'border-azul bg-suave text-azul' : 'border-borde bg-superficie hover:border-azul'}`}
             >
               {textoDistanciaRep(m)}
             </button>
@@ -328,30 +334,30 @@ function ModoPista({
     setRecDesde(null)
   }
 
-  const tecla = 'flex h-16 items-center justify-center rounded-2xl bg-white/8 font-titulo text-3xl font-black active:bg-white/20'
+  const tecla = 'flex h-16 items-center justify-center rounded-xl bg-white/8 font-titulo text-3xl font-bold active:bg-white/20'
   const enRecuperacion = recDesde !== null && cursor !== null
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#060A17] px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-[max(env(safe-area-inset-top),1rem)] text-white" role="dialog" aria-modal="true" aria-label="Modo pista">
+    <div className="fixed inset-0 z-50 flex flex-col bg-marino px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-[max(env(safe-area-inset-top),1rem)] text-white" role="dialog" aria-modal="true" aria-label="Modo pista">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-bold uppercase tracking-widest text-white/60">🏟️ Modo pista</p>
-        <button type="button" onClick={onCerrar} className="min-h-11 rounded-full bg-white/10 px-4 font-semibold">
-          Listo ✕
+        <p className="flex items-center gap-2 text-sm font-semibold text-white/70">
+          <Icono n="cronometro" tam={18} /> Modo pista
+        </p>
+        <button type="button" onClick={onCerrar} className="flex min-h-11 items-center gap-2 rounded-xl bg-white/10 px-4 font-semibold">
+          Listo <Icono n="cerrar" tam={18} />
         </button>
       </div>
 
       {!cursor && (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-          <p className="text-6xl" aria-hidden="true">
-            🎉
-          </p>
-          <p className="font-titulo text-4xl font-black">¡Pista terminada!</p>
+          <Icono n="trofeo" tam={64} className="text-volt" />
+          <p className="font-titulo text-3xl font-bold">¡Pista terminada!</p>
           {bloques.map((b) => (
-            <p key={b.clave} className="rounded-2xl bg-white/8 px-3 py-2 text-sm font-semibold text-[#C8FF3D]">
-              📊 {textoBloque(aBloques([b])[0])}
+            <p key={b.clave} className="rounded-xl bg-white/8 px-3 py-2 text-sm font-semibold text-volt">
+              {textoBloque(aBloques([b])[0])}
             </p>
           ))}
-          <button type="button" onClick={onCerrar} className="boton-accion mt-4 min-h-14 w-full rounded-2xl text-lg font-bold">
+          <button type="button" onClick={onCerrar} className="mt-4 min-h-14 w-full rounded-xl bg-white text-lg font-bold text-marino">
             Volver al registro
           </button>
         </div>
@@ -360,7 +366,7 @@ function ModoPista({
       {cursor && bloque && (
         <>
           <div className="mt-4 text-center">
-            <p className="font-titulo text-2xl font-black">
+            <p className="font-titulo text-2xl font-bold">
               {bloque.reps.length} × {textoDistanciaRep(bloque.distancia_m)}
             </p>
             <p className="text-lg text-white/75">
@@ -375,27 +381,27 @@ function ModoPista({
 
           {enRecuperacion ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-4">
-              <p className="text-sm font-bold uppercase tracking-widest text-[#5EEAD4]">Recuperación</p>
-              <Anillo pct={recSeg / meta} tam={230} grosor={14} color={recSeg >= meta ? '#C8FF3D' : '#5EEAD4'} fondo="rgba(255,255,255,0.1)">
-                <span className="font-titulo text-6xl font-black tabular-nums">{textoTiempo(recSeg) || '0'}</span>
+              <p className="font-semibold text-azul-claro">Recuperación</p>
+              <Anillo pct={recSeg / meta} tam={230} grosor={14} color={recSeg >= meta ? 'var(--color-volt)' : 'var(--color-azul-claro)'} fondo="rgba(255,255,255,0.1)">
+                <span className="font-titulo text-5xl font-bold tabular-nums">{textoTiempo(recSeg) || '0'}</span>
                 <span className="mt-1 text-sm text-white/70">meta {textoTiempo(meta)}</span>
               </Anillo>
               <div className="flex items-center gap-3">
-                <button type="button" onClick={() => setMeta(Math.max(15, meta - 15))} className="h-11 rounded-full bg-white/10 px-4 font-bold">
+                <button type="button" onClick={() => setMeta(Math.max(15, meta - 15))} className="h-11 rounded-lg bg-white/10 px-4 font-bold">
                   −15 s
                 </button>
-                <button type="button" onClick={() => setMeta(meta + 15)} className="h-11 rounded-full bg-white/10 px-4 font-bold">
+                <button type="button" onClick={() => setMeta(meta + 15)} className="h-11 rounded-lg bg-white/10 px-4 font-bold">
                   +15 s
                 </button>
               </div>
-              <button type="button" onClick={arrancarSiguiente} className="boton-accion min-h-16 w-full rounded-2xl text-xl font-black">
-                ▶ Arrancar repetición {cursor.i + 1}
+              <button type="button" onClick={arrancarSiguiente} className="min-h-16 w-full rounded-xl bg-white text-xl font-bold text-marino">
+                Arrancar repetición {cursor.i + 1}
               </button>
             </div>
           ) : (
             <>
               <div className="flex flex-1 flex-col items-center justify-center">
-                <p className={`font-titulo text-[5.5rem] font-black leading-none tabular-nums ${digitos ? 'text-white' : 'text-white/25'}`}>
+                <p className={`font-titulo text-[4.5rem] font-bold leading-none tabular-nums ${digitos ? 'text-white' : 'text-white/25'}`}>
                   {digitos ? formatearTiempoTipeo(digitos) : t[cursor.k] === 400 ? '1:28' : '0:00'}
                 </p>
                 <p className="mt-2 text-sm text-white/60">Tiempo de esta vuelta</p>
@@ -407,13 +413,13 @@ function ModoPista({
                   </button>
                 ))}
                 <button type="button" className={`${tecla} text-xl`} aria-label="Borrar" onClick={() => setDigitos((x) => x.slice(0, -1))}>
-                  ⌫
+                  <Icono n="izquierda" tam={28} />
                 </button>
                 <button type="button" className={tecla} onClick={() => setDigitos((x) => (x + '0').slice(0, 4))}>
                   0
                 </button>
-                <button type="button" className={`${tecla} !bg-[#C8FF3D] text-[#0A1206] disabled:opacity-40`} disabled={!digitos} aria-label="Guardar vuelta" onClick={guardarVuelta}>
-                  ✓
+                <button type="button" className={`${tecla} !bg-white text-marino disabled:opacity-40`} disabled={!digitos} aria-label="Guardar vuelta" onClick={guardarVuelta}>
+                  <Icono n="ok" tam={32} />
                 </button>
               </div>
             </>
@@ -425,9 +431,9 @@ function ModoPista({
 }
 
 const OPCIONES_REC: { valor: RecModo; texto: string }[] = [
-  { valor: 'parado', texto: '🧍 Parado' },
-  { valor: 'caminando', texto: '🚶 Caminando' },
-  { valor: 'trote', texto: '🏃 Trotando' },
+  { valor: 'parado', texto: 'Parado' },
+  { valor: 'caminando', texto: 'Caminando' },
+  { valor: 'trote', texto: 'Trotando' },
 ]
 const METROS_REC = [100, 200, 300, 400]
 
@@ -447,7 +453,7 @@ function ModoRecuperacion({ b, onCambiar }: { b: BloqueUI; onCambiar: (modo: Rec
             role="radio"
             aria-checked={b.rec_modo === o.valor}
             onClick={() => onCambiar(b.rec_modo === o.valor ? null : o.valor, b.rec_m)}
-            className={`min-h-11 rounded-full border px-3 text-sm font-semibold ${b.rec_modo === o.valor ? 'border-pista bg-pista text-sobre-azul' : 'border-borde bg-superficie'}`}
+            className={`min-h-11 rounded-lg border px-3 text-sm font-semibold ${b.rec_modo === o.valor ? 'border-pista bg-pista text-sobre-azul' : 'border-borde bg-superficie'}`}
           >
             {o.texto}
           </button>
@@ -462,7 +468,7 @@ function ModoRecuperacion({ b, onCambiar }: { b: BloqueUI; onCambiar: (modo: Rec
               type="button"
               aria-pressed={m === x}
               onClick={() => onCambiar('trote', String(x))}
-              className={`min-h-11 rounded-full border px-3 font-mono text-sm ${m === x ? 'border-pista bg-pista text-sobre-azul' : 'border-borde bg-superficie'}`}
+              className={`min-h-11 rounded-lg border px-3 font-mono text-sm ${m === x ? 'border-pista bg-pista text-sobre-azul' : 'border-borde bg-superficie'}`}
             >
               {x} m
             </button>
@@ -471,7 +477,7 @@ function ModoRecuperacion({ b, onCambiar }: { b: BloqueUI; onCambiar: (modo: Rec
             inputMode="numeric"
             aria-label="Otra distancia de recuperación en metros"
             placeholder="otra"
-            className={`min-h-11 w-16 rounded-full border px-2 text-center font-mono text-sm ${otra ? 'border-pista' : 'border-borde'} bg-superficie`}
+            className={`min-h-11 w-16 rounded-lg border px-2 text-center font-mono text-sm ${otra ? 'border-pista' : 'border-borde'} bg-superficie`}
             value={otra ? b.rec_m : ''}
             onChange={(e) => onCambiar('trote', e.target.value.replace(/\D/g, '').slice(0, 4))}
           />
@@ -490,11 +496,13 @@ export function ResumenPista({ bloques }: { bloques: BloquePista[] }) {
   if (!bloques.length) return null
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-azul/5 p-3 text-sm">
-      <p className="font-semibold">🏟️ Pista vuelta por vuelta</p>
-      <p className="-mt-1 text-xs text-texto-2">📏 Distancia medida con la pista (no con el GPS).</p>
+      <p className="flex items-center gap-1.5 font-semibold">
+        <Icono n="cronometro" tam={16} /> Pista vuelta por vuelta
+      </p>
+      <p className="-mt-1 text-xs text-texto-2">Distancia medida con la pista (no con el GPS).</p>
       {bloques.map((b, i) => (
         <div key={i}>
-          <p className="font-semibold text-azul">📊 {textoBloque(b)}</p>
+          <p className="font-semibold text-azul">{textoBloque(b)}</p>
           <ol className="mt-1 flex flex-wrap gap-1.5">
             {b.reps.map((r, j) => {
               const tot = totalRep(r, b.distancia_m)

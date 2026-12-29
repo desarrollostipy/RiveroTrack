@@ -24,6 +24,11 @@ export default async (req: Request) => {
   const db = createClient(url, secreta, { auth: { persistSession: false, autoRefreshToken: false } })
   const { data } = token ? await db.auth.getUser(token) : { data: { user: null } }
   if (!data.user) return respuesta({ error: 'Iniciá sesión de nuevo.' }, 401)
+  // Solo el equipo: el entrenador o un alumno activo (no pendientes ni dados de baja).
+  const { data: perfil, error: errPerfil } = await db.from('profiles').select('rol').eq('id', data.user.id).maybeSingle()
+  const { data: ficha, error: errFicha } = await db.from('alumnos').select('id').eq('profile_id', data.user.id).eq('activo', true).maybeSingle()
+  if (errPerfil || errFicha) return respuesta({ error: 'No se pudo comprobar tu cuenta. Intentá de nuevo.' }, 500)
+  if (perfil?.rol !== 'entrenador' && !ficha) return respuesta({ error: 'Tu cuenta no tiene permiso para esto.' }, 403)
 
   const { url: texto } = await req.json().catch(() => ({ url: '' }))
   const id = idActividad(String(texto ?? ''))

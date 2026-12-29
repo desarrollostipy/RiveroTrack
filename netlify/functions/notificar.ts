@@ -35,10 +35,16 @@ async function manejar(req: Request) {
   const { data: yo } = await db.from('profiles').select('id, rol, nombre').eq('id', u.user.id).single()
   if (!yo) return json({ error: 'Sin perfil' }, 403)
   const esEntrenador = yo.rol === 'entrenador'
+  // Un alumno pendiente o dado de baja no recibe ni genera avisos.
+  if (!esEntrenador) {
+    const { data: ficha, error } = await db.from('alumnos').select('id').eq('profile_id', yo.id).eq('activo', true).maybeSingle()
+    if (error) throw new Error(`alumnos: ${error.message}`)
+    if (!ficha) return json({ error: 'Sin permiso' }, 403)
+  }
   const { data: entrenador } = await db.from('profiles').select('id').eq('rol', 'entrenador').maybeSingle()
 
   const p = await req.json().catch(() => ({}))
-  const perfilDeAlumno = async (alumnoId: string) => (await db.from('alumnos').select('profile_id, nombre').eq('id', alumnoId).maybeSingle()).data
+  const perfilDeAlumno = async (alumnoId: string) => (await db.from('alumnos').select('profile_id, nombre').eq('id', alumnoId).eq('activo', true).maybeSingle()).data
   let enviadas = 0
 
   switch (p.tipo) {
@@ -52,9 +58,20 @@ async function manejar(req: Request) {
       // El alumno solo puede avisar de su propio chat.
       if (!esEntrenador && a.profile_id !== yo.id) return json({ error: 'Sin permiso' }, 403)
       const destino = esEntrenador ? a.profile_id : entrenador?.id
+      // Nunca se usa texto del navegador: se avisa el último mensaje guardado de quien llama en ese chat.
+      const { data: m, error } = await db
+        .from('mensajes')
+        .select('texto')
+        .eq('alumno_id', String(p.alumno_id))
+        .eq('autor_id', yo.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (error) throw new Error(`mensajes: ${error.message}`)
+      if (!m) break
       enviadas = await enviarA(db, [destino!], {
         titulo: `💬 ${esEntrenador ? 'Tu entrenador' : primerNombre(a.nombre)}`,
-        cuerpo: corto(String(p.texto ?? '')),
+        cuerpo: corto(m.texto),
         url: esEntrenador ? '/chat' : `/chat/${p.alumno_id}`,
         etiqueta: `chat-${p.alumno_id}`,
       })
@@ -63,7 +80,7 @@ async function manejar(req: Request) {
 
     case 'plan_publicado': {
       if (!esEntrenador) return json({ error: 'Sin permiso' }, 403)
-      const { data: alumnos } = await db.from('alumnos').select('profile_id').in('id', (p.alumno_ids ?? []) as string[])
+      const { data: alumnos } = await db.from('alumnos').select('profile_id').eq('activo', true).in('id', (p.alumno_ids ?? []) as string[])
       enviadas = await enviarA(db, (alumnos ?? []).map((a) => a.profile_id as string), {
         titulo: '📅 Tu plan de la semana está listo',
         cuerpo: 'Entrá para ver tus entrenamientos.',
@@ -158,7 +175,7 @@ async function manejar(req: Request) {
       // Mensaje del entrenador a varios alumnos (ya quedó guardado en cada chat).
       if (!esEntrenador) return json({ error: 'Sin permiso' }, 403)
       const ids = ((p.alumno_ids ?? []) as string[]).slice(0, 500)
-      const { data: alumnos } = await db.from('alumnos').select('profile_id').in('id', ids).not('profile_id', 'is', null)
+      const { data: alumnos } = await db.from('alumnos').select('profile_id').eq('activo', true).in('id', ids).not('profile_id', 'is', null)
       enviadas = await enviarA(db, (alumnos ?? []).map((x) => x.profile_id as string), {
         titulo: '💬 Tu entrenador',
         cuerpo: corto(String(p.texto ?? '')),

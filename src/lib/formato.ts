@@ -66,7 +66,7 @@ export const conSigno = (n: number, decimales = 1) =>
 // '5:20' → 320 · '' → null
 export function leerRitmo(texto: string): number | null {
   const m = texto.trim().match(/^(\d{1,2})[:.,'](\d{2})$/)
-  if (!m) return null
+  if (!m || Number(m[2]) >= 60) return null
   return Number(m[1]) * 60 + Number(m[2])
 }
 
@@ -75,6 +75,8 @@ export function leerDuracion(texto: string): number | null {
   const partes = texto.trim().split(':').map((p) => p.trim())
   if (partes.some((p) => !/^\d+$/.test(p))) return null
   const n = partes.map(Number)
+  // Después de los dos puntos, los minutos y segundos van de 00 a 59.
+  if (n.slice(1).some((x) => x >= 60)) return null
   if (n.length === 1) return n[0] * 60
   if (n.length === 2) return n[0] * 60 + n[1]
   if (n.length === 3) return n[0] * 3600 + n[1] * 60 + n[2]

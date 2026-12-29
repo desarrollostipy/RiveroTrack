@@ -34,10 +34,22 @@ export async function activarPush(): Promise<string | null> {
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveABytes(CLAVE_PUBLICA!) }))
   const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }
-  const { error } = await supabase
-    .from('push_suscripciones')
-    .upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' })
+  // La función pasa el celular a la cuenta actual aunque antes fuera de otra.
+  let { error } = await supabase.rpc('registrar_push', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth })
+  // Si la base todavía no tiene la función, se guarda como antes.
+  if (error?.code === 'PGRST202')
+    ({ error } = await supabase
+      .from('push_suscripciones')
+      .upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' }))
   return error ? 'No se pudo guardar la suscripción. Intentá de nuevo.' : null
+}
+
+/** Activas = este navegador está suscripto y la suscripción figura a nombre de este usuario. */
+export async function pushActivo(profileId: string) {
+  const sub = await suscripcionActual()
+  if (!sub) return false
+  const { data } = await supabase.from('push_suscripciones').select('endpoint').eq('endpoint', sub.endpoint).eq('profile_id', profileId).maybeSingle()
+  return !!data
 }
 
 export async function desactivarPush() {

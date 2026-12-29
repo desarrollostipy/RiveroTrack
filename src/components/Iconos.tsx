@@ -1,77 +1,82 @@
-import type { ReactNode } from 'react'
+import type { SVGProps } from 'react'
 
-function Icono({ children }: { children: ReactNode }) {
+// Un solo juego de íconos para toda la app: mismo trazo y mismo tamaño.
+const TRAZOS = {
+  inicio: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+  alumnos: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.600a3.5 3.5 0 0 1 0 6.800M18 14.300c2.1.7 3.5 2.8 3.5 5.7',
+  persona: 'M12 11.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.500c0-4 3.3-6.5 7.5-6.500s7.5 2.5 7.5 6.5',
+  planes: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4',
+  chat: 'M4 5h16v11H9l-5 4z',
+  cuentas: 'M3 6h18v13H3zM3 10h18M7 15h4',
+  evolucion: 'M3 20h18M4 16l5-5 4 3 7-7M15 7h5v5',
+  bandera: 'M5 21V4h11l-2 4 2 4H5',
+  mas: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  plegar: 'M14 6l-6 6 6 6M19 5v14',
+  buscar: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+  sol: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.500v2M12 19.500v2M2.5 12h2M19.5 12h2M5.3 5.300l1.4 1.400M17.3 17.300l1.4 1.400M5.3 18.700l1.4-1.400M17.3 6.700l1.4-1.4',
+  luna: 'M20 14a8 8 0 0 1-10-10 8 8 0 1 0 10 10z',
+  ok: 'M5 12.500l4.5 4.500L19 7.5',
+  derecha: 'M9 6l6 6-6 6',
+  izquierda: 'M15 6l-6 6 6 6',
+  abajo: 'M6 9l6 6 6-6',
+  sumar: 'M12 5v14M5 12h14',
+  cerrar: 'M6 6l12 12M18 6L6 18',
+  semana: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
+  evaluar: 'M5 4h14v16H5zM8.5 12l2.5 2.5 4.5-5',
+  alerta: 'M12 9v5M12 17v.01M12 3l9.5 17h-19z',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.500M12 7.500v.01',
+  lugar: 'M12 21.500c4.5-4.7 7-8.2 7-11.500a7 7 0 1 0-14 0c0 3.3 2.5 6.8 7 11.500zM12 12.500a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  megafono: 'M4 10v4h4l9 5V5L8 10zM20 9.500v5M7.5 14l1.5 6h3',
+  correo: 'M3 5.500h18v13H3zM3 6.500l9 7 9-7',
+  medalla: 'M12 20.500a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM8.5 10.500L5 3h4.500L12 9l2.5-6H19l-3.5 7.5',
+  trofeo: 'M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500c0 3 1.5 5 3.8 5M17 6h3.500c0 3-1.5 5-3.8 5M12 15v5M8 20.500h8',
+  calculadora: 'M5 3h14v18H5zM8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.500h.01M12 16.500h.01M15.5 16.500h.01',
+  dinero: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15 9c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2.2 0 3.2 6 1.4 6 4.6 0 1.4-1.3 2.2-3 2.2-1.5 0-2.7-.6-3.1-1.700M12 6v12',
+  recibo: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  piezas: 'M12 3l8.5 4.500L12 12 3.5 7.500zM3.5 12L12 16.500l8.5-4.500M3.5 16.500L12 21l8.5-4.5',
+  emergencia: 'M4 8h16v12H4zM9 8V4.500h6V8M12 11v6M9 14h6',
+  zapatilla: 'M3 8v9.500h18v-2c0-2-2.5-2.5-4.5-3L11 8 9 10C6.5 10.5 5 9.5 5 8zM3 14.500h18M11.5 11.500l1.5-1.500M14 12.800l1.2-1.4',
+  corazon: 'M12 20.500C6 16 3 12.8 3 9a4.5 4.5 0 0 1 9-1.500A4.5 4.5 0 0 1 21 9c0 3.8-3 7-9 11.500z',
+  pulso: 'M2.5 12H7l2.5-6 4.5 12 2.5-6h5',
+  gota: 'M12 3c4 4.8 6.5 8 6.5 11.200a6.5 6.5 0 0 1-13 0C5.5 11 8 7.8 12 3z',
+  fuego: 'M12 21c4 0 6.5-2.6 6.5-6.3 0-4.7-4-6.2-4-11.2-3.5 1.7-5 4.5-4.7 7.500C8.5 10.5 8 9.5 8 8.500c-1.7 1.7-2.5 3.8-2.5 6.200C5.5 18.4 8 21 12 21z',
+  rayo: 'M13 2.500L5 13.500h6l-1 8 8-11h-6z',
+  reloj: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2',
+  cronometro: 'M12 21a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM12 10v3.500l2 1.500M9.5 2.500h5M12 2.500V6',
+  distancia: 'M4 9h16v6H4zM8 9v2.500M12 9v3M16 9v2.5',
+  repetir: 'M4 11a8 8 0 0 1 14-4.500L20 9M20 4v5h-5M20 13a8 8 0 0 1-14 4.500L4 15M4 20v-5h5',
+  termometro: 'M10 4.500a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0zM12 9v7.5',
+  montana: 'M2.5 19.500L9 7l4 7 2.5-4 6 9.500z',
+  compartir: 'M12 15V3.500M8 7l4-3.500L16 7M5 12v8.500h14V12',
+  descargar: 'M12 3.500V15M8 11.500l4 3.5 4-3.500M5 17v3.500h14V17',
+  subir: 'M12 16V5M7.5 9L12 4.5 16.5 9M5 20h14',
+  editar: 'M4 20l1-4.500L16.5 4 20 7.5 8.5 19zM14 6.500L17.5 10',
+  borrar: 'M4.5 7h15M9 7V4h6v3M6.5 7l1 13.500h9l1-13.500M10 11v6M14 11v6',
+  copiar: 'M8 8h12v12H8zM16 8V4H4v12h4',
+  enviar: 'M3.5 11.500L20.5 4l-6 16.5-3.5-7z',
+  camara: 'M3 7.500h4L9 5h6l2 2.500h4V19H3zM12 16.500a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.500a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  campana: 'M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21.500h4',
+  ciclo: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 3a4.5 4.5 0 0 0 0 9 4.5 4.5 0 0 1 0 9',
+  descanso: 'M3 18V6M3 14h18v4M21 14v-2.500a3 3 0 0 0-3-3h-7V14M7 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  pausa: 'M8 5v14M16 5v14',
+  salir: 'M10 4H5v16h5M14 8l4 4-4 4M9 12h9',
+  candado: 'M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3',
+  sinSenal: 'M3 3l18 18M8.5 15.500a5 5 0 0 1 7 0M5.5 12a9.5 9.5 0 0 1 4-2.300M14.5 9.700a9.5 9.5 0 0 1 4 2.300M2.5 8.500A14 14 0 0 1 7 5.700M11 4.600a14 14 0 0 1 10.5 3.900M12 19.500h.01',
+  natacion: 'M2.5 18c1.6 0 1.6-1.2 3.2-1.200S7.3 18 8.9 18s1.6-1.2 3.1-1.2 1.6 1.2 3.2 1.2 1.6-1.2 3.2-1.200S20 18 21.5 18M5 13.500L11 9 8.5 6.5 13 5l5 8M18 9.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  aplauso: 'M12 3v3M6 5l2 2.500M18 5l-2 2.500M8 20.500l-3-6c-.6-1.3 1-2.2 1.8-1L9 16V9.500c0-1.5 2-1.5 2 0V9c0-1.5 2-1.5 2 0v.7c0-1.4 2-1.4 2 0v1.300c0-1.4 2-1.4 2 0V16c0 2-.8 3.3-1.5 4.500z',
+  nota: 'M5 3.500h14v17H5zM8.5 8h7M8.5 12h7M8.5 16h4',
+  objetivo: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16.500a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 12h.01',
+  estrella: 'M12 3.500l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 17.1 6.7 20l1.1-6-4.4-4.2 6-.8z',
+  regalo: 'M4 9h16v4H4zM5.5 13v7.500h13V13M12 9v11.500M12 9C8 9 6.5 7.5 7 5.500S11 4 12 9c1-5 4.5-5.5 5-3.500S16 9 12 9z',
+} as const
+
+export type NombreIcono = keyof typeof TRAZOS
+
+export function Icono({ n, tam = 22, className = '', ...props }: { n: NombreIcono; tam?: number } & SVGProps<SVGSVGElement>) {
   return (
-    <svg
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {children}
+    <svg width={tam} height={tam} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 ${className}`} {...props}>
+      <path d={TRAZOS[n]} />
     </svg>
   )
 }
-
-export const IconoAlumnos = () => (
-  <Icono>
-    <circle cx="9" cy="8" r="3.5" />
-    <path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" />
-    <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.1.7 3.5 2.8 3.5 5.7" />
-  </Icono>
-)
-
-export const IconoPlanes = () => (
-  <Icono>
-    <rect x="3" y="4.5" width="18" height="16" rx="2" />
-    <path d="M3 9.5h18M8 2.5v4M16 2.5v4M7.5 14h3M13.5 14h3M7.5 17h3" />
-  </Icono>
-)
-
-export const IconoCuentas = () => (
-  <Icono>
-    <rect x="2.5" y="6" width="19" height="13" rx="2" />
-    <path d="M2.5 10h19M6.5 15h4" />
-  </Icono>
-)
-
-export const IconoEvolucion = () => (
-  <Icono>
-    <path d="M3 20h18" />
-    <path d="M4 16l5-5 4 3 7-7" />
-    <path d="M15 7h5v5" />
-  </Icono>
-)
-
-export const IconoHoy = () => (
-  <Icono>
-    <circle cx="12" cy="12" r="4" />
-    <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
-  </Icono>
-)
-
-export const IconoChat = () => (
-  <Icono>
-    <path d="M4 5h16v11H9l-5 4z" />
-    <path d="M8 9.5h8M8 12.5h5" />
-  </Icono>
-)
-
-export const IconoCarreras = () => (
-  <Icono>
-    <path d="M5 21V4" />
-    <path d="M5 4h11l-2 4 2 4H5" />
-  </Icono>
-)
-
-export const IconoSemana = () => (
-  <Icono>
-    <path d="M8 6h13M8 12h13M8 18h13" />
-    <path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" strokeWidth="3" />
-  </Icono>
-)

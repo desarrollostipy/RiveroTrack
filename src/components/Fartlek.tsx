@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { compararTramo, ciclosFartlek, kmFartlek, resumenCiclos, textoFartlek, textoTramo, type CicloFk, type Fartlek } from '../lib/fartlek'
 import { formatoKm, formatoRitmo, leerDuracion, leerNumero, leerRitmo } from '../lib/formato'
+import { Icono } from './Iconos'
 
 /** Los campos del fartlek tal como se tipean. */
 export type FartlekTexto = { total: string; rap: string; rapRitmo: string; sua: string; suaRitmo: string }
@@ -33,13 +34,20 @@ export function deTexto(t: FartlekTexto): Fartlek | null {
   return { total_min: Math.round(total), rapido_seg: rap, rapido_ritmo: ritmo(t.rapRitmo), suave_seg: sua, suave_ritmo: ritmo(t.suaRitmo) }
 }
 
+// El teclado numérico de Android no tiene ":": el punto o la coma hacen de separador.
+// "3" sigue siendo 3 minutos y "1,30" queda "1:30".
+export const tipeoTramo = (v: string) => {
+  const [min, ...seg] = v.replace(/[.,]/g, ':').replace(/[^\d:]/g, '').split(':')
+  return (seg.length ? `${min}:${seg.join('')}` : min).slice(0, 5)
+}
+
 // "430" → "4:30" mientras se tipea.
 const tipeoRitmo = (v: string) => {
   const d = v.replace(/\D/g, '').slice(0, 4)
   return d.length <= 2 ? d : `${d.slice(0, d.length - 2)}:${d.slice(-2)}`
 }
 
-const COMPARA = { en_rango: ['✓', 'text-ok'], rapido: ['⚡', 'text-[#9A6B00]'], lento: ['🐢', 'text-[#9A6B00]'] } as const
+const COMPARA = { en_rango: ['ok', 'text-ok'], rapido: ['rayo', 'text-parcial-tinta'], lento: ['reloj', 'text-parcial-tinta'] } as const
 
 /**
  * Editor del fartlek. `modo="plan"`: el entrenador pide los ritmos.
@@ -69,8 +77,10 @@ export function EditorFartlek({
     const obj = esRap ? objetivo?.rapido_ritmo : objetivo?.suave_ritmo
     const c = compararTramo(leerRitmo(valor[ritmoKey]), obj ?? null)
     return (
-      <div className={`flex flex-col gap-2 rounded-xl border-2 p-2 ${esRap ? 'border-[#E2366B]/40 bg-[#E2366B]/5' : 'border-ok/40 bg-ok/5'}`}>
-        <p className="text-sm font-semibold">{esRap ? '⚡ Tramo rápido' : '🌿 Tramo suave'}</p>
+      <div className={`flex min-w-0 flex-col gap-2 rounded-xl border bg-superficie p-2 ${esRap ? 'border-azul/50' : 'border-ok/50'}`}>
+        <p className={`flex items-center gap-1.5 text-sm font-semibold ${esRap ? 'text-azul' : 'text-ok'}`}>
+          <Icono n={esRap ? 'rayo' : 'zapatilla'} tam={16} /> {esRap ? 'Tramo rápido' : 'Tramo suave'}
+        </p>
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col text-xs font-medium">
             Duración
@@ -81,9 +91,9 @@ export function EditorFartlek({
               inputMode="decimal"
               className="min-h-11 rounded-xl border border-borde bg-superficie px-3 font-mono text-base"
               value={valor[cual]}
-              onChange={(e) => cambiar({ [cual]: e.target.value.replace(/[^\d:]/g, '').slice(0, 5) } as Partial<FartlekTexto>)}
+              onChange={(e) => cambiar({ [cual]: tipeoTramo(e.target.value) } as Partial<FartlekTexto>)}
             />
-            <span className="font-normal text-texto-2">min (1:30 = 1′30″)</span>
+            <span className="font-normal text-texto-2">min (1,30 = 1′30″)</span>
           </label>
           <label className="flex flex-col text-xs font-medium">
             {etiquetaRitmo}
@@ -102,7 +112,8 @@ export function EditorFartlek({
         </div>
         {c && (
           <p className={`text-xs font-semibold ${COMPARA[c][1]}`}>
-            {COMPARA[c][0]} {c === 'en_rango' ? 'En el objetivo' : c === 'rapido' ? 'Más rápido que el objetivo' : 'Más lento que el objetivo'}
+            <Icono n={COMPARA[c][0]} tam={14} className="mr-1 inline align-text-bottom" />
+            {c === 'en_rango' ? 'En el objetivo' : c === 'rapido' ? 'Más rápido que el objetivo' : 'Más lento que el objetivo'}
           </p>
         )}
       </div>
@@ -110,8 +121,10 @@ export function EditorFartlek({
   }
 
   return (
-    <fieldset className="flex flex-col gap-3 rounded-2xl border-2 border-[#8B5CF6]/40 bg-[#8B5CF6]/5 p-3">
-      <legend className="px-1 text-sm font-semibold">🔀 Fartlek · cambios de ritmo por tiempo</legend>
+    <fieldset className="flex min-w-0 flex-col gap-3 rounded-2xl border border-borde bg-fondo p-3">
+      <legend className="px-1 text-sm font-semibold">
+        <Icono n="repetir" tam={16} className="mr-1.5 inline align-text-bottom" />
+        Fartlek · cambios de ritmo por tiempo</legend>
       <label className="flex items-center gap-2 text-sm font-medium">
         Tiempo total
         <input
@@ -224,7 +237,7 @@ export function RegistroCiclos({
   const cambiar = (i: number, c: Partial<CicloTexto>) => onChange(valor.map((x, j) => (j === i ? { ...x, ...c } : x)))
   const claseObj = (real: string, obj: number | null | undefined) => {
     const c = compararTramo(leerRitmo(real), obj ?? null)
-    return c === 'en_rango' ? 'border-ok bg-ok/10' : c ? 'border-[#F2B544] bg-[#F2B544]/10' : 'border-borde'
+    return c === 'en_rango' ? 'border-ok bg-ok/10' : c ? 'border-parcial bg-parcial/10' : 'border-borde'
   }
   const input = 'min-h-11 w-full rounded-lg border bg-superficie px-2 text-center font-mono text-base'
 
@@ -248,11 +261,11 @@ export function RegistroCiclos({
             <input aria-label="Cantidad de repeticiones" inputMode="numeric" placeholder="15" className={`${input} border-borde`} value={reps} onChange={(e) => setReps(e.target.value.replace(/\D/g, '').slice(0, 2))} />
           </label>
           <label className="flex flex-col text-xs font-medium">
-            ⚡ Carrera
+            Carrera
             <input aria-label="Tiempo de cada tramo de carrera" inputMode="numeric" placeholder="3:00" className={`${input} border-borde`} value={cMin} onChange={(e) => setCMin(tipeoTiempo(e.target.value))} />
           </label>
           <label className="flex flex-col text-xs font-medium">
-            🌿 Recuperación
+            Recuperación
             <input aria-label="Tiempo de cada recuperación" inputMode="numeric" placeholder="1:00" className={`${input} border-borde`} value={rMin} onChange={(e) => setRMin(tipeoTiempo(e.target.value))} />
           </label>
         </div>
@@ -285,12 +298,12 @@ export function RegistroCiclos({
     <div className="flex flex-col gap-2">
       {!porFila && (
         <div className="grid grid-cols-2 gap-2">
-          <label className="flex flex-col rounded-xl bg-[#E2366B]/10 p-2 text-xs font-semibold">
-            ⚡ Cada carrera
-            <input aria-label="Tiempo de cada tramo de carrera (todas)" inputMode="numeric" className={`${input} border-[#E2366B]/40`} value={valor[0].c} onChange={(e) => onChange(valor.map((x) => ({ ...x, c: tipeoTiempo(e.target.value) })))} />
+          <label className="flex flex-col rounded-xl bg-azul/10 p-2 text-xs font-semibold">
+            Cada carrera
+            <input aria-label="Tiempo de cada tramo de carrera (todas)" inputMode="numeric" className={`${input} border-azul/50`} value={valor[0].c} onChange={(e) => onChange(valor.map((x) => ({ ...x, c: tipeoTiempo(e.target.value) })))} />
           </label>
           <label className="flex flex-col rounded-xl bg-ok/10 p-2 text-xs font-semibold">
-            🌿 Cada recuperación
+            Cada recuperación
             <input aria-label="Tiempo de cada recuperación (todas)" inputMode="numeric" className={`${input} border-ok/40`} value={valor[0].r} onChange={(e) => onChange(valor.map((x) => ({ ...x, r: tipeoTiempo(e.target.value) })))} />
           </label>
         </div>
@@ -298,18 +311,18 @@ export function RegistroCiclos({
       <p className="text-sm text-texto-2">
         {porFila ? 'En cada repetición poné el tiempo y el ritmo' : 'Ahora poné solo el ritmo de cada repetición'} que te marcó el reloj (en cada vuelta / lap). En la recuperación, si caminaste o paraste, dejá el ritmo vacío.
       </p>
-      <div className={`grid ${porFila ? 'grid-cols-[1.5rem_1fr_1fr_1fr_1fr]' : 'grid-cols-[1.5rem_1fr_1fr]'} items-end gap-1 text-[0.7rem] font-semibold text-texto-2`}>
+      <div className={`grid ${porFila ? 'grid-cols-[1.5rem_1fr_1fr_1fr_1fr]' : 'grid-cols-[1.5rem_1fr_1fr]'} items-end gap-1 text-xs font-semibold text-texto-2`}>
         <span>#</span>
-        {porFila && <span className="text-center">⚡ Tiempo</span>}
-        <span className="text-center">⚡ Ritmo{!porFila && ` (${valor[0].c})`}</span>
-        {porFila && <span className="text-center">🌿 Tiempo</span>}
-        <span className="text-center">🌿 Ritmo{!porFila && valor[0].r ? ` (${valor[0].r})` : ''}</span>
+        {porFila && <span className="text-center text-azul">Rápido · tiempo</span>}
+        <span className="text-center text-azul">Rápido · ritmo{!porFila && ` (${valor[0].c})`}</span>
+        {porFila && <span className="text-center text-ok">Suave · tiempo</span>}
+        <span className="text-center text-ok">Suave · ritmo{!porFila && valor[0].r ? ` (${valor[0].r})` : ''}</span>
       </div>
       <ol className="flex flex-col gap-1">
         {valor.map((x, i) => (
           <li key={i} className={`grid ${porFila ? 'grid-cols-[1.5rem_1fr_1fr_1fr_1fr]' : 'grid-cols-[1.5rem_1fr_1fr]'} items-center gap-1`}>
             <span className="text-sm font-bold text-texto-2">{i + 1}</span>
-            {porFila && <input aria-label={`Repetición ${i + 1}: tiempo de carrera`} inputMode="numeric" className={`${input} border-[#E2366B]/40`} value={x.c} onChange={(e) => cambiar(i, { c: tipeoTiempo(e.target.value) })} />}
+            {porFila && <input aria-label={`Repetición ${i + 1}: tiempo de carrera`} inputMode="numeric" className={`${input} border-azul/50`} value={x.c} onChange={(e) => cambiar(i, { c: tipeoTiempo(e.target.value) })} />}
             {ritmoC(x, i)}
             {porFila && <input aria-label={`Repetición ${i + 1}: tiempo de recuperación`} inputMode="numeric" className={`${input} border-ok/40`} value={x.r} onChange={(e) => cambiar(i, { r: tipeoTiempo(e.target.value) })} />}
             {ritmoR(x, i)}
@@ -317,17 +330,18 @@ export function RegistroCiclos({
         ))}
       </ol>
       {!porFila && (
-        <button type="button" onClick={() => setEditarTiempos(true)} className="self-start text-sm font-semibold text-azul">
-          ✏️ ¿Alguna repetición duró distinto? Cambiar el tiempo de cada una
+        <button type="button" onClick={() => setEditarTiempos(true)} className="flex min-h-11 items-center gap-1.5 self-start text-left text-sm font-semibold text-azul">
+          <Icono n="editar" tam={16} /> ¿Alguna repetición duró distinto? Cambiar el tiempo de cada una
         </button>
       )}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => onChange([...valor, { ...valor[valor.length - 1], cr: '', rr: '' }])} className="min-h-11 rounded-xl border border-borde px-3 text-sm font-semibold">
-          + Repetición
+          <Icono n="sumar" tam={16} className="mr-1 inline align-text-bottom" />
+          Repetición
         </button>
         {valor.length > 1 && (
           <button type="button" onClick={() => onChange(valor.slice(0, -1))} className="min-h-11 rounded-xl border border-borde px-3 text-sm font-semibold">
-            − Quitar la última
+            Quitar la última
           </button>
         )}
         {valor[0] && (valor[0].cr || valor[0].rr) && valor.length > 1 && (
@@ -340,13 +354,13 @@ export function RegistroCiclos({
         </button>
       </div>
       <div className="grid grid-cols-2 gap-2 text-sm">
-        <div className="rounded-xl bg-[#E2366B]/10 px-3 py-2">
-          <p className="text-xs text-texto-2">⚡ Carrera · {textoTramo(res.segC)}</p>
+        <div className="rounded-xl bg-azul/10 px-3 py-2">
+          <p className="text-xs text-texto-2">Carrera · {textoTramo(res.segC)}</p>
           <p className="font-mono font-bold">{res.ritmoC ? `${formatoRitmo(res.ritmoC)} /km` : '—'}</p>
           {res.kmC > 0 && <p className="text-xs text-texto-2">{formatoKm(res.kmC)} km</p>}
         </div>
         <div className="rounded-xl bg-ok/10 px-3 py-2">
-          <p className="text-xs text-texto-2">🌿 Recuperación · {textoTramo(res.segR || 0) || '0″'}</p>
+          <p className="text-xs text-texto-2">Recuperación · {textoTramo(res.segR || 0) || '0″'}</p>
           <p className="font-mono font-bold">{res.ritmoR ? `${formatoRitmo(res.ritmoR)} /km` : '—'}</p>
           {res.kmR > 0 && <p className="text-xs text-texto-2">{formatoKm(res.kmR)} km</p>}
         </div>

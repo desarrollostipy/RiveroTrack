@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Icono } from './Iconos'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { avisarLeidos, type Mensaje } from '../lib/chat'
 import { notificar } from '../lib/push'
@@ -110,8 +111,9 @@ export function Chat({
   const miUltimo = [...mensajes].reverse().find((m) => m.autor_id === miId)
 
   return (
-    <div className="flex flex-col">
-      <div className="flex flex-col gap-1.5 pb-4">
+    // --abajo: lugar de la barra inferior del celular; desde md no existe (está el menú lateral).
+    <div className="flex min-h-[calc(100dvh-7rem-var(--abajo))] flex-col md:min-h-[calc(100dvh-9rem)]" style={{ '--abajo': abajo } as CSSProperties}>
+      <div className="flex flex-1 flex-col justify-end gap-1.5 pb-4">
         {mensajes.length === 0 && (
           <div className="flex flex-col items-center gap-2 py-10 text-center text-texto-2">
             <Avatar url={otro.avatar_url} nombre={otro.nombre} tam={64} />
@@ -127,16 +129,16 @@ export function Chat({
           const soloEmoji = /^(\p{Extended_Pictographic}|\p{Emoji_Component}|\s)+$/u.test(m.texto) && m.texto.length <= 12
           return (
             <div key={m.id} className="flex flex-col">
-              {nuevoDia && <p className="my-2 self-center rounded-full bg-borde/60 px-3 py-0.5 text-xs text-texto-2">{etiquetaDia(dia)}</p>}
+              {nuevoDia && <p className="my-2 self-center rounded-md bg-suave px-2.5 py-0.5 text-xs text-texto-2">{etiquetaDia(dia)}</p>}
               <div className={`flex items-end gap-2 ${mio ? 'flex-row-reverse' : ''}`}>
                 {!mio && <Avatar url={otro.avatar_url} nombre={otro.nombre} tam={28} />}
                 <div
-                  className={`max-w-[78%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 ${
+                  className={`max-w-[78%] md:max-w-[34rem] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 ${
                     soloEmoji ? 'bg-transparent text-4xl' : mio ? 'rounded-br-md bg-azul text-sobre-azul' : 'rounded-bl-md border border-borde bg-superficie'
                   }`}
                 >
                   {m.texto}
-                  <span className={`mt-0.5 block text-right text-[0.7rem] ${mio && !soloEmoji ? 'text-white/75' : 'text-texto-2'}`}>
+                  <span className={`mt-0.5 block text-right text-[0.7rem] ${mio && !soloEmoji ? 'text-sobre-azul/80' : 'text-texto-2'}`}>
                     {horaPY(m.created_at)}
                     {mio && m.id === miUltimo?.id ? (m.leido_at ? ' · ✓✓ Leído' : ' · ✓ Enviado') : ''}
                   </span>
@@ -148,7 +150,7 @@ export function Chat({
         <div ref={final} />
       </div>
 
-      <form onSubmit={enviar} className="sticky -mx-4 border-t border-borde bg-fondo/95 px-4 pb-2 pt-2 backdrop-blur" style={{ bottom: abajo }}>
+      <form onSubmit={enviar} className="sticky bottom-[var(--abajo)] z-10 -mx-4 border-t border-borde bg-fondo/95 px-4 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 backdrop-blur md:bottom-0 md:mx-0 md:px-0">
         <div className="mb-2 flex gap-1 overflow-x-auto" aria-label="Emojis rápidos">
           {EMOJIS_RAPIDOS.map((e) => (
             <button
@@ -156,7 +158,7 @@ export function Chat({
               type="button"
               aria-label={`Agregar ${e}`}
               onClick={() => setTexto((t) => t + e)}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl hover:bg-superficie"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl hover:bg-superficie"
             >
               {e}
             </button>
@@ -180,15 +182,15 @@ export function Chat({
                 enviar()
               }
             }}
-            className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-borde bg-superficie px-3 py-2.5 text-base"
+            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-xl border-[1.5px] border-borde bg-superficie px-3 py-2.5 text-base"
           />
           <button
             type="submit"
             disabled={!texto.trim() || enviando}
             aria-label="Enviar"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-azul text-lg text-sobre-azul disabled:opacity-40"
+            className="boton-accion flex h-11 w-11 shrink-0 items-center justify-center rounded-xl disabled:opacity-40"
           >
-            ➤
+            <Icono n="enviar" />
           </button>
         </div>
       </form>

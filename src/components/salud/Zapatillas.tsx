@@ -6,6 +6,7 @@ import { mensajeError } from '../../lib/consultas'
 import { formatoKm, leerNumero } from '../../lib/formato'
 import { estadoCalzado, type Calzado } from '../../lib/salud'
 import { Boton, Campo, Hoja, MensajeError, Tarjeta, Titulo, Vacio } from '../ui'
+import { Icono } from '../Iconos'
 
 export function useZapatillas(alumnoId: string) {
   const [lista, setLista] = useState<Calzado[] | null>(null)
@@ -26,13 +27,12 @@ export function AvisoZapatillas({ alumnoId }: { alumnoId: string }) {
   if (!gastada) return null
   const cambiar = estadoCalzado(gastada).aviso === 'cambiar'
   return (
-    <Link to="/zapatillas" className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${cambiar ? 'bg-mal/10 text-mal' : 'bg-parcial/20 text-tinta'}`}>
-      <span className="text-2xl" aria-hidden="true">
-        👟
-      </span>
-      <span className="text-sm">
+    <Link to="/zapatillas" className={`flex items-center gap-3 rounded-3xl border px-4 py-3 ${cambiar ? 'border-mal/40 bg-mal/10 text-mal' : 'border-parcial/50 bg-parcial/20 text-tinta'}`}>
+      <Icono n="zapatilla" tam={26} />
+      <span className="flex-1 text-sm">
         <b>{gastada.nombre}</b>: {formatoKm(gastada.km_total)} km. {cambiar ? 'Ya conviene cambiarlas.' : 'Se acercan al límite.'}
       </span>
+      <Icono n="derecha" />
     </Link>
   )
 }
@@ -41,8 +41,8 @@ function BarraKm({ c }: { c: Calzado }) {
   const { pct, aviso } = estadoCalzado(c)
   const color = aviso === 'cambiar' ? 'bg-mal' : aviso === 'pronto' ? 'bg-parcial' : 'bg-ok'
   return (
-    <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-borde" role="progressbar" aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100}>
-      <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.min(100, pct * 100)}%` }} />
+    <div className="mt-2 h-2.5 overflow-hidden rounded-sm bg-borde" role="progressbar" aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100}>
+      <div className={`h-full ${color}`} style={{ width: `${Math.min(100, pct * 100)}%` }} />
     </div>
   )
 }
@@ -100,12 +100,24 @@ export function Zapatillas({ alumnoId, editable = true }: { alumnoId: string; ed
   const retiradas = lista.filter((c) => c.retirada)
 
   return (
-    <Tarjeta>
-      <Titulo accion={editable ? <Boton variante="texto" onClick={() => abrir(null)}>+ Agregar</Boton> : undefined}>👟 Zapatillas</Titulo>
+    <Tarjeta className="@container">
+      <Titulo
+        accion={
+          editable ? (
+            <Boton variante="texto" className="flex items-center gap-1" onClick={() => abrir(null)}>
+              <Icono n="sumar" tam={18} /> Agregar
+            </Boton>
+          ) : undefined
+        }
+      >
+        <span className="flex items-center gap-2">
+          <Icono n="zapatilla" className="text-azul" /> Zapatillas
+        </span>
+      </Titulo>
       {enUso.length === 0 ? (
         <Vacio>{editable ? 'Agregá tus zapatillas para llevar la cuenta de los km.' : 'Sin zapatillas cargadas.'}</Vacio>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="grid gap-2 @2xl:grid-cols-2 @5xl:grid-cols-3">
           {enUso.map((c) => {
             const { aviso } = estadoCalzado(c)
             return (
@@ -113,11 +125,11 @@ export function Zapatillas({ alumnoId, editable = true }: { alumnoId: string; ed
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold">
-                      {c.nombre} {c.principal && <span className="ml-1 rounded-full bg-azul px-2 py-0.5 text-xs text-sobre-azul">Principal</span>}
+                      {c.nombre} {c.principal && <span className="ml-1 rounded-md bg-suave px-2 py-0.5 text-sm font-semibold text-azul">Principal</span>}
                     </p>
                     <p className="text-sm text-texto-2">
                       <b className="font-mono text-tinta">{formatoKm(c.km_total)}</b> de {c.limite_km} km
-                      {aviso === 'cambiar' ? ' · ⚠️ conviene cambiarlas' : aviso === 'pronto' ? ' · se acercan al límite' : ''}
+                      {aviso === 'cambiar' ? ' · conviene cambiarlas' : aviso === 'pronto' ? ' · se acercan al límite' : ''}
                     </p>
                   </div>
                   {editable && (
@@ -130,11 +142,11 @@ export function Zapatillas({ alumnoId, editable = true }: { alumnoId: string; ed
                 {editable && (
                   <div className="mt-2 flex gap-3 text-sm font-semibold">
                     {!c.principal && (
-                      <button type="button" className="text-azul" onClick={() => principal(c)}>
+                      <button type="button" className="min-h-11 text-azul" onClick={() => principal(c)}>
                         Usar por defecto
                       </button>
                     )}
-                    <button type="button" className="text-texto-2" onClick={() => retirar(c)}>
+                    <button type="button" className="min-h-11 min-w-11 text-texto-2" onClick={() => retirar(c)}>
                       Retirar
                     </button>
                   </div>
@@ -146,15 +158,15 @@ export function Zapatillas({ alumnoId, editable = true }: { alumnoId: string; ed
       )}
       {retiradas.length > 0 && (
         <details className="mt-3 text-sm">
-          <summary className="cursor-pointer font-semibold text-azul">Retiradas ({retiradas.length})</summary>
+          <summary className="min-h-11 cursor-pointer content-center font-semibold text-azul">Retiradas ({retiradas.length})</summary>
           <ul className="mt-2 flex flex-col gap-1 text-texto-2">
             {retiradas.map((c) => (
-              <li key={c.id} className="flex justify-between">
+              <li key={c.id} className="flex items-center justify-between gap-2">
                 <span>
                   {c.nombre} · {formatoKm(c.km_total)} km
                 </span>
                 {editable && (
-                  <button type="button" className="font-semibold text-azul" onClick={() => retirar(c)}>
+                  <button type="button" className="min-h-11 shrink-0 font-semibold text-azul" onClick={() => retirar(c)}>
                     Volver a usar
                   </button>
                 )}

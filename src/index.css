@@ -1,22 +1,30 @@
 @import "tailwindcss";
 
-/* Identidad de Rivero Track & Field — diseño "Noche de carrera". */
+/* Identidad de Rivero Track & Field — sistema visual 2027.
+   Sale del logo: marino, cobalto, letras anchas y el corte en diagonal.
+   El verde lima queda solo para señales (pendientes, menú activo). */
 @theme {
-  --color-marino: #0B1B3A;
-  --color-azul: #1446B8;
-  --color-azul-hover: #0F3690;
+  --color-marino: #071A3D;
+  --color-marino-2: #0E2857;
+  --color-cobalto: #0A41B8; /* fijo en los dos modos: tarjeta protagonista, menú activo */
+  --color-azul: #0A41B8; /* color de acción */
+  --color-azul-hover: #08348F;
   --color-azul-claro: #7EA6FF;
-  --color-fondo: #F2F4FA;
+  --color-fondo: #F3F6FB;
   --color-superficie: #FFFFFF; /* tarjetas, campos */
-  --color-tinta: #0B1B3A; /* texto principal */
-  --color-borde: #DFE4EF;
-  --color-texto-2: #56617A;
+  --color-suave: #EAF0FA; /* fondo de avatares, filas activas, etiquetas neutras */
+  --color-tinta: #071A3D; /* texto principal */
+  --color-borde: #D6DFEE;
+  --color-texto-2: #4C5C7C;
 
-  /* Color de acción: solo para lo que se toca (registrar, guardar, compartir). */
   --color-volt: #C8FF3D;
-  --color-volt-tinta: #0A1206;
+  --color-volt-tinta: #101C04;
 
-  --color-ok: #2E7D4F;
+  /* Gráficos: lo planificado (suave) y lo hecho (fuerte). */
+  --color-plan: #C6D5F2;
+  --color-hecho: #0A41B8;
+
+  --color-ok: #17704A;
   --color-parcial: #D9A032;
   --color-mal: #B3261E;
 
@@ -29,18 +37,23 @@
   --color-sobre-mal: #FFFFFF;
   --color-sobre-azul: #FFFFFF;
   /* Ámbar legible como TEXTO sobre fondo claro (el ámbar de relleno no se lee). */
-  --color-parcial-tinta: #8A5A00;
+  --color-parcial-tinta: #8A5200;
 
   --font-titulo: "Archivo", system-ui, sans-serif;
-  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-sans: "Archivo", system-ui, sans-serif;
+  --font-mono: "Archivo", system-ui, sans-serif;
 
-  --animate-entrar: entrar 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1rem;
+
+  --animate-entrar: entrar 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   --animate-pop: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
   --animate-brillo: brillo 3.2s ease-in-out infinite;
 
   @keyframes entrar {
-    from { opacity: 0; transform: translateY(10px); }
+    from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: none; }
   }
   @keyframes pop {
@@ -53,28 +66,32 @@
   }
 }
 
-/* Modo noche (el principal): se activa con data-theme="oscuro" en <html> (ver lib/tema.ts). */
+/* Modo noche: se activa con data-theme="oscuro" en <html> (ver lib/tema.ts). */
 html[data-theme='oscuro'] {
   color-scheme: dark;
-  --color-marino: #1A2754;
-  --color-azul: #5B8BFF;
-  --color-azul-hover: #4677F0;
-  --color-azul-claro: #9DBBFF;
-  --color-fondo: #060A17;
-  --color-superficie: #0E152C;
-  --color-tinta: #EEF2FF;
-  --color-borde: #1F2A4B;
-  --color-texto-2: #9AA6C4;
-  --color-ok: #4CC584;
-  --color-parcial: #F2B544;
-  --color-mal: #FF6B6B;
+  --color-marino: #040E24;
+  --color-marino-2: #12294F;
+  --color-azul: #86ACFF;
+  --color-azul-hover: #A3C0FF;
+  --color-azul-claro: #A9C4FF;
+  --color-fondo: #071430;
+  --color-superficie: #0D2045;
+  --color-suave: #14305F;
+  --color-tinta: #EFF4FF;
+  --color-borde: #213C6E;
+  --color-texto-2: #A9B9DA;
+  --color-plan: #2D4C86;
+  --color-hecho: #5E8FFF;
+  --color-ok: #6FD9A5;
+  --color-parcial: #FFCB6B;
+  --color-mal: #FF9C94;
   --color-ciclo: #F0A6DB;
-  --color-ciclo-fondo: #2E1830;
-  --color-pista: #4FC3CE;
+  --color-ciclo-fondo: #2E1C45;
+  --color-pista: #5FD0DA;
   --color-sobre-ok: #06170D;
   --color-sobre-mal: #1F0505;
-  --color-sobre-azul: #050B1F;
-  --color-parcial-tinta: #F2B544;
+  --color-sobre-azul: #061533;
+  --color-parcial-tinta: #FFCB6B;
 }
 
 @layer base {
@@ -102,57 +119,68 @@ html[data-theme='oscuro'] {
   }
 }
 
-/* Fondo con luces suaves (modo noche). */
-html[data-theme='oscuro'] body {
-  background:
-    radial-gradient(60rem 40rem at 110% -10%, rgba(76, 125, 255, 0.16), transparent 60%),
-    radial-gradient(40rem 30rem at -20% 30%, rgba(200, 255, 61, 0.05), transparent 60%),
-    radial-gradient(50rem 30rem at 50% 120%, rgba(91, 139, 255, 0.10), transparent 60%),
-    var(--color-fondo);
-  background-attachment: fixed;
+/* Títulos y números grandes: la misma familia, en su ancho expandido (como el logo). */
+.font-titulo {
+  font-stretch: 125%;
+  letter-spacing: -0.015em;
+}
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+body {
+  font-variant-numeric: tabular-nums;
 }
 
-/* Tarjetas tipo vidrio en modo noche: un brillo apenas arriba. */
-html[data-theme='oscuro'] .bg-superficie {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 60%);
+/* Lugar del menú lateral: 0 en celular, angosto en tablet, según lo elegido en computadora. */
+:root { --lateral: 0px; }
+@media (min-width: 768px) {
+  :root[data-lateral] { --lateral: 4.875rem; }
 }
-html[data-theme='oscuro'] .border-borde {
-  border-color: rgba(148, 170, 230, 0.13);
+@media (min-width: 1024px) {
+  :root[data-lateral='abierto'] { --lateral: 15.75rem; }
+}
+.con-lateral { padding-left: var(--lateral); transition: padding-left 0.2s ease; }
+.lateral { width: var(--lateral); transition: width 0.2s ease; }
+.barra-fija { left: var(--lateral); }
+.lateral-texto { display: none; }
+@media (min-width: 1024px) {
+  :root[data-lateral='abierto'] .lateral-texto { display: inline; }
+  :root[data-lateral='abierto'] .lateral-aviso { position: static; margin-left: auto; }
+  :root[data-lateral='plegado'] .lateral-flecha { transform: rotate(180deg); }
 }
 
-/* Contenido de cada pantalla: entra de abajo, de a uno. */
+/* El corte del logo: marca del menú activo, barras y avances. */
+.corte-marca { clip-path: polygon(0 0, 100% 0, 45% 100%, 0 100%); }
+.corte-avance { clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.corte-barra { clip-path: polygon(0 var(--corte, 14px), 100% 0, 100% 100%, 0 100%); }
+
+/* Contenido de cada pantalla: aparece todo junto, una sola vez. */
 .pantalla-contenido > * {
   animation: var(--animate-entrar);
 }
-.pantalla-contenido > *:nth-child(2) { animation-delay: 0.04s; }
-.pantalla-contenido > *:nth-child(3) { animation-delay: 0.08s; }
-.pantalla-contenido > *:nth-child(4) { animation-delay: 0.12s; }
-.pantalla-contenido > *:nth-child(5) { animation-delay: 0.16s; }
-.pantalla-contenido > *:nth-child(n + 6) { animation-delay: 0.2s; }
 
-/* Botón de acción principal (verde lima). */
+/* Botón de acción principal: cobalto; sobre una tarjeta protagonista, blanco. */
 .boton-accion {
-  background: var(--color-volt);
-  color: var(--color-volt-tinta);
-  box-shadow: 0 10px 28px -12px rgba(200, 255, 61, 0.75);
+  background: var(--color-azul);
+  color: var(--color-sobre-azul);
 }
 .boton-accion:hover {
-  filter: brightness(1.05);
+  background: var(--color-azul-hover);
 }
-html:not([data-theme='oscuro']) .boton-accion {
-  box-shadow: 0 8px 22px -12px rgba(90, 130, 0, 0.6);
+.tarjeta-heroe .boton-accion {
+  background: #fff;
+  color: #071A3D;
+}
+.tarjeta-heroe .boton-accion:hover {
+  background: var(--color-volt);
 }
 
-/* Número destacado: verde lima con brillo de noche, azul de día. */
+/* Número destacado. */
 .numero-brillo {
   color: var(--color-azul);
 }
-html[data-theme='oscuro'] .numero-brillo {
-  color: var(--color-volt);
-  text-shadow: 0 0 18px rgba(200, 255, 61, 0.35);
-}
 
-/* Tarjeta protagonista con reflejo que recorre el borde. */
+/* Tarjeta protagonista: cobalto con las franjas del logo. */
 .tarjeta-heroe {
   position: relative;
   isolation: isolate;
@@ -163,25 +191,7 @@ html[data-theme='oscuro'] .numero-brillo {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.06) 0 2px, transparent 2px 22px);
-  mask-image: linear-gradient(90deg, transparent, #000 60%);
-}
-.tarjeta-heroe::after {
-  content: '';
-  position: absolute;
-  top: -60%;
-  left: -40%;
-  width: 40%;
-  height: 220%;
-  z-index: -1;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
-  transform: rotate(18deg);
-  /* Pasa dos veces al entrar y queda quieto (cuida la batería). */
-  animation: reflejo 4s ease-in-out 0.6s 2 both;
-}
-@keyframes reflejo {
-  0%, 60% { left: -40%; }
-  100% { left: 130%; }
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-60 0 360 260'%3E%3Cpath d='M130 0h170v44H175L22 260h-76z' fill='%23fff' opacity='.13'/%3E%3Cpath d='M190 84h110v44h-90L117 260H66z' fill='%23fff' opacity='.08'/%3E%3C/svg%3E") right center / auto 101% no-repeat;
 }
 
 /* Podio del ranking: cada escalón sube desde el piso. */
@@ -251,4 +261,24 @@ iframe[title='Netlify'] {
   body:has(input:not([type='checkbox']):not([type='radio']):not([type='file']):focus, textarea:focus, select:focus) .barra-inferior {
     display: none;
   }
+}
+
+/* Barras del gráfico de la semana: suben al entrar. */
+.barra-sube { transform-origin: bottom; animation: subir 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* Carga con la forma del contenido. */
+.esqueleto {
+  border-radius: 0.375rem;
+  background: linear-gradient(90deg, var(--color-suave) 30%, var(--color-borde) 50%, var(--color-suave) 70%);
+  background-size: 300% 100%;
+  animation: esqueleto 1.4s linear infinite;
+}
+@keyframes esqueleto {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+/* Login en el celular: la marca termina en diagonal, como el logo. */
+@media (max-width: 1023px) {
+  .ingreso-marca { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 44px), 0 100%); }
 }

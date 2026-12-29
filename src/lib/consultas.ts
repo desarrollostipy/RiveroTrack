@@ -110,7 +110,9 @@ export const esCompeticion = (codigo: string) => /compet|carrera/i.test(codigo)
 let tiposCache: TipoSesion[] | null = null
 export async function cargarTipos(): Promise<TipoSesion[]> {
   if (tiposCache) return tiposCache
-  const { data } = await supabase.from('tipos_sesion').select('*').order('orden')
+  const { data, error } = await supabase.from('tipos_sesion').select('*').order('orden')
+  // Si falló la conexión no se guarda la lista vacía: la próxima pantalla lo vuelve a intentar.
+  if (error || !data) return []
   tiposCache = ((data ?? []) as TipoSesion[]).map((t) => ({ ...t, color: colorTipo(t) }))
   return tiposCache
 }

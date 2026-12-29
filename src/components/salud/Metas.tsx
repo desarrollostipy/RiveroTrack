@@ -7,6 +7,7 @@ import { formatoDuracion, formatoFecha, formatoKm, leerDuracion, leerNumero, tip
 import type { Historial } from '../../lib/historial'
 import type { Meta } from '../../lib/salud'
 import { Boton, Campo, Hoja, MensajeError, Opciones, Tarjeta, Titulo, Vacio } from '../ui'
+import { Icono } from '../Iconos'
 
 const KM_DISTANCIA = { '5K': 5, '10K': 10, '21K': 21.1, '42K': 42.2 } as const
 
@@ -115,43 +116,57 @@ export function Metas({ alumnoId, h, editable = true }: { alumnoId: string; h: H
   const orden = [...metas].sort((a, b) => Number(!!a.cumplida_at) - Number(!!b.cumplida_at))
 
   return (
-    <Tarjeta>
-      <Titulo accion={editable ? <Boton variante="texto" onClick={() => setAbierta(true)}>+ Nueva</Boton> : undefined}>🎯 Mis metas</Titulo>
+    <Tarjeta className="@container">
+      <Titulo
+        accion={
+          editable ? (
+            <Boton variante="texto" className="flex items-center gap-1" onClick={() => setAbierta(true)}>
+              <Icono n="sumar" tam={18} /> Nueva
+            </Boton>
+          ) : undefined
+        }
+      >
+        <span className="flex items-center gap-2">
+          <Icono n="objetivo" className="text-azul" /> Mis metas
+        </span>
+      </Titulo>
       {orden.length === 0 ? (
         <Vacio>{editable ? '¿Qué querés lograr? Por ejemplo: bajar de 50 minutos en 10K para marzo.' : 'Sin metas cargadas.'}</Vacio>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="grid items-start gap-2 @2xl:grid-cols-2">
           {orden.map((m) => {
             const a = avanceMeta(m, h, hoy)
             const faltan = m.fecha_limite ? diasEntre(hoy, m.fecha_limite) : null
             const cumplida = !!m.cumplida_at || a.cumplida
             return (
-              <li key={m.id} className={`rounded-2xl border-2 p-3 ${cumplida ? 'border-ok bg-linear-to-br from-ok/15 to-transparent' : 'border-borde'}`}>
+              <li key={m.id} className={`rounded-2xl border p-3 ${cumplida ? 'border-ok bg-ok/10' : 'border-borde'}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold">{m.titulo}</p>
                     <p className="text-sm text-texto-2">{a.texto}</p>
                   </div>
                   {cumplida ? (
-                    <span className="shrink-0 font-semibold text-ok">✓ ¡Lograda!</span>
+                    <span className="flex shrink-0 items-center gap-1 rounded-md bg-ok/12 px-2 py-0.5 text-sm font-semibold text-ok">
+                      <Icono n="ok" tam={16} /> ¡Lograda!
+                    </span>
                   ) : faltan !== null ? (
                     <span className={`shrink-0 rounded-xl px-2 py-1 text-center ${faltan < 0 ? 'bg-mal/10 text-mal' : 'bg-azul/10 text-azul'}`}>
-                      <span className="block font-titulo text-xl font-extrabold leading-none">{Math.abs(faltan)}</span>
-                      <span className="text-[0.65rem] font-semibold">{faltan < 0 ? 'días tarde' : 'días'}</span>
+                      <span className="block font-titulo text-xl font-bold leading-none">{Math.abs(faltan)}</span>
+                      <span className="text-xs font-semibold">{faltan < 0 ? 'días tarde' : 'días'}</span>
                     </span>
                   ) : null}
                 </div>
-                <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-borde">
-                  <div className={`h-full rounded-full ${cumplida ? 'bg-ok' : 'bg-azul'}`} style={{ width: `${Math.round(a.pct * 100)}%` }} />
+                <div className="mt-2 h-2.5 overflow-hidden rounded-sm bg-borde">
+                  <div className={`h-full ${cumplida ? 'bg-ok' : 'bg-azul'}`} style={{ width: `${Math.round(a.pct * 100)}%` }} />
                 </div>
                 {editable && (
                   <div className="mt-2 flex gap-3 text-sm font-semibold">
                     {m.tipo === 'libre' && (
-                      <button type="button" className="text-azul" onClick={() => marcar(m)}>
-                        {m.cumplida_at ? 'Desmarcar' : '✓ La cumplí'}
+                      <button type="button" className="min-h-11 text-azul" onClick={() => marcar(m)}>
+                        {m.cumplida_at ? 'Desmarcar' : 'La cumplí'}
                       </button>
                     )}
-                    <button type="button" className="text-texto-2" onClick={() => borrar(m)}>
+                    <button type="button" className="min-h-11 min-w-11 text-texto-2" onClick={() => borrar(m)}>
                       Borrar
                     </button>
                   </div>
@@ -168,9 +183,9 @@ export function Metas({ alumnoId, h, editable = true }: { alumnoId: string; h: H
           valor={tipo}
           onChange={setTipo}
           opciones={[
-            { valor: 'tiempo', texto: '⏱️ Un tiempo' },
-            { valor: 'km', texto: '📏 Kilómetros' },
-            { valor: 'libre', texto: '✍️ Otra' },
+            { valor: 'tiempo', texto: 'Un tiempo' },
+            { valor: 'km', texto: 'Kilómetros' },
+            { valor: 'libre', texto: 'Otra' },
           ]}
         />
         {tipo === 'tiempo' && (

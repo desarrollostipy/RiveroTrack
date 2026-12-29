@@ -6,10 +6,11 @@ import { hoyPY, lunesDe } from '../lib/fechas'
 import type { SesionCompleta } from '../lib/tipos'
 import { FormExtra } from './ActividadesExtra'
 import { useTipos } from './Semana'
+import { Icono } from './Iconos'
 import { Hoja } from './ui'
 
 /** Botón "+" del centro del menú: registrar la sesión de hoy, una actividad extra o un resultado. */
-export function CargarRapido() {
+export function CargarRapido({ lateral = false }: { lateral?: boolean }) {
   const { alumno } = useMiAlumno()
   const { tipo } = useTipos()
   const [abierta, setAbierta] = useState(false)
@@ -34,7 +35,7 @@ export function CargarRapido() {
     buscar()
   }
 
-  const opcion = 'flex min-h-16 items-center gap-3 rounded-3xl border border-borde bg-superficie px-4 py-3 text-left font-semibold hover:border-azul/50'
+  const opcion = 'flex min-h-16 items-center gap-3 rounded-2xl border border-borde bg-superficie px-4 py-3 text-left font-semibold hover:border-azul'
 
   return (
     <>
@@ -42,9 +43,25 @@ export function CargarRapido() {
         type="button"
         onClick={abrir}
         aria-label="Cargar: sesión, actividad extra o resultado"
-        className="boton-accion -my-3 flex h-14 w-14 items-center justify-center rounded-full text-3xl font-black ring-4 ring-fondo"
+        className={
+          lateral
+            ? 'mb-3 flex min-h-12 items-center gap-3 whitespace-nowrap rounded-xl bg-white px-3.5 font-semibold text-[#071A3D] hover:bg-volt'
+            : 'flex flex-col items-center gap-0.5 text-[0.72rem] font-medium text-texto-2'
+        }
       >
-        +
+        {lateral ? (
+          <>
+            <Icono n="sumar" />
+            <span className="lateral-texto">Cargar entrenamiento</span>
+          </>
+        ) : (
+          <>
+            <span className="boton-accion -mt-2 grid h-10.5 w-10.5 place-items-center rounded-xl">
+              <Icono n="sumar" />
+            </span>
+            Cargar
+          </>
+        )}
       </button>
       <Hoja titulo="¿Qué querés cargar?" abierta={abierta} onCerrar={() => setAbierta(false)}>
         {fallo ? (
@@ -59,9 +76,7 @@ export function CargarRapido() {
         )}
         {deHoy?.map((s) => (
           <Link key={s.id} to={`/registrar/${s.id}`} onClick={() => setAbierta(false)} className={`${opcion} !border-transparent boton-accion`}>
-            <span className="text-2xl" aria-hidden="true">
-              ⚡
-            </span>
+            <Icono n="rayo" />
             <span>
               <span className="block">{s.registro ? 'Editar' : 'Registrar'} la sesión de hoy</span>
               <span className="text-sm font-normal opacity-80">{s.resumen || tipo(s.tipo).nombre}</span>
@@ -77,18 +92,14 @@ export function CargarRapido() {
             setExtra(true)
           }}
         >
-          <span className="text-2xl" aria-hidden="true">
-            🏊
-          </span>
+          <Icono n="natacion" className="text-azul" />
           <span>
             <span className="block">Actividad extra</span>
             <span className="text-sm font-normal text-texto-2">Natación, bici, gimnasio…</span>
           </span>
         </button>
         <Link to="/carreras" onClick={() => setAbierta(false)} className={opcion}>
-          <span className="text-2xl" aria-hidden="true">
-            🏁
-          </span>
+          <Icono n="bandera" className="text-azul" />
           <span>
             <span className="block">Resultado de una carrera</span>
             <span className="text-sm font-normal text-texto-2">Tiempo, puesto y foto para compartir</span>

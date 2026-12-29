@@ -4,6 +4,7 @@ import { aplaudir, cargarMuro, destacado, EMOJIS_APLAUSO, MENSAJES_RAPIDOS, quit
 import { mensajeError } from '../../lib/consultas'
 import { DIAS, diaSemana, hoyPY, sumarDias } from '../../lib/fechas'
 import { formatoDuracion, formatoFecha, formatoKm, formatoRitmo } from '../../lib/formato'
+import { Icono } from '../Iconos'
 import { useTipos } from '../Semana'
 import { Avatar, Boton, Cargando, Hoja, MensajeError, Vacio } from '../ui'
 
@@ -49,9 +50,7 @@ export function Muro({ modo, onCargado }: { modo: 'alumno' | 'entrenador'; onCar
   if (muro === undefined) return <Cargando />
   if (muro === null)
     return (
-      <p className="rounded-2xl border border-dashed border-borde p-4 text-sm text-texto-2">
-        👏 El muro del equipo se activa cuando tu entrenador actualice la app (SQL de aplausos).
-      </p>
+      <Vacio>El muro del equipo se activa cuando tu entrenador actualice la app (SQL de aplausos).</Vacio>
     )
 
   const visibles = filtro === 'mios' ? muro.filter((p) => p.es_mio) : muro
@@ -62,11 +61,11 @@ export function Muro({ modo, onCargado }: { modo: 'alumno' | 'entrenador'; onCar
     <div className="flex flex-col gap-3">
       <MensajeError>{error}</MensajeError>
       {modo === 'alumno' && (
-        <div className="flex gap-2" role="group" aria-label="Qué sesiones ver">
+        <div className="flex gap-2 md:max-w-md" role="group" aria-label="Qué sesiones ver">
           {(
             [
-              ['todos', '👥 Todo el equipo'],
-              ['mios', `⭐ Las mías${recibidos ? ` · ${recibidos} 👏` : ''}`],
+              ['todos', 'Todo el equipo'],
+              ['mios', 'Las mías'],
             ] as const
           ).map(([v, t]) => (
             <button
@@ -74,9 +73,15 @@ export function Muro({ modo, onCargado }: { modo: 'alumno' | 'entrenador'; onCar
               type="button"
               aria-pressed={filtro === v}
               onClick={() => setFiltro(v)}
-              className={`min-h-11 flex-1 rounded-2xl border px-3 text-sm font-semibold ${filtro === v ? 'border-azul bg-azul text-sobre-azul' : 'border-borde bg-superficie'}`}
+              className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-semibold ${filtro === v ? 'border-azul bg-suave text-azul' : 'border-borde bg-superficie hover:border-azul'}`}
             >
               {t}
+              {v === 'mios' && recibidos > 0 && (
+                <span className="flex items-center gap-1">
+                  · {recibidos} <Icono n="aplauso" tam={18} />
+                  <span className="sr-only">aplausos</span>
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -87,8 +92,8 @@ export function Muro({ modo, onCargado }: { modo: 'alumno' | 'entrenador'; onCar
       )}
 
       {dias.map((d) => (
-        <section key={d} className="flex flex-col gap-2">
-          <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-texto-2">{etiquetaDia(d, hoy)}</h2>
+        <section key={d} className="grid items-start gap-2 md:grid-cols-2 md:gap-3 xl:grid-cols-3 [&>*]:min-w-0">
+          <h2 className="col-span-full px-1 font-titulo text-[1.06rem] font-bold">{etiquetaDia(d, hoy)}</h2>
           {visibles
             .filter((p) => p.fecha === d)
             .map((p) => (
@@ -98,10 +103,10 @@ export function Muro({ modo, onCargado }: { modo: 'alumno' | 'entrenador'; onCar
       ))}
 
       {modo === 'alumno' && (
-        <p className="text-center text-xs text-texto-2">
+        <p className="text-center text-sm text-texto-2">
           Se ven los compañeros que eligieron aparecer en el ranking. Solo se muestran km, tiempo y ritmo: nada de salud ni comentarios.{' '}
           <Link to="/progreso?tab=ranking" className="font-semibold text-azul">
-            Cambiar si aparezco ›
+            Cambiar si aparezco
           </Link>
         </p>
       )}
@@ -141,7 +146,7 @@ function TarjetaMuro({ p, modo, nombreTipo, onEmoji, onMensaje }: { p: Publicaci
           </p>
           <p className="truncate text-sm text-texto-2">{p.resumen || nombreTipo}</p>
         </div>
-        {extra && <span className="shrink-0 rounded-full bg-volt/30 px-2 py-0.5 text-xs font-bold text-tinta">{extra}</span>}
+        {extra && <span className="shrink-0 rounded-md bg-suave px-2 py-0.5 text-sm font-semibold text-azul">{extra}</span>}
       </header>
 
       <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
@@ -152,9 +157,9 @@ function TarjetaMuro({ p, modo, nombreTipo, onEmoji, onMensaje }: { p: Publicaci
             ['ritmo /km', p.ritmo_seg ? formatoRitmo(p.ritmo_seg) : '—'],
           ] as const
         ).map(([t, v]) => (
-          <div key={t} className="rounded-xl bg-fondo py-1.5">
-            <dd className="font-mono text-lg font-bold">{v}</dd>
-            <dt className="text-[0.7rem] text-texto-2">{t}</dt>
+          <div key={t} className="rounded-lg bg-suave py-1.5">
+            <dd className="font-titulo text-lg font-bold">{v}</dd>
+            <dt className="text-xs text-texto-2">{t}</dt>
           </div>
         ))}
       </dl>
@@ -168,10 +173,10 @@ function TarjetaMuro({ p, modo, nombreTipo, onEmoji, onMensaje }: { p: Publicaci
           {conMensaje.length > 0 && (
             <ul className="mt-1 flex flex-col gap-1">
               {conMensaje.map((a, i) => (
-                <li key={i} className="flex items-start gap-2 rounded-2xl bg-fondo px-2 py-1.5">
+                <li key={i} className="flex items-start gap-2 rounded-xl bg-suave px-2 py-1.5">
                   <Avatar url={a.avatar_url} nombre={a.nombre} tam={22} />
                   <span className="min-w-0">
-                    <b className="font-semibold">{a.soy_yo ? 'Vos' : a.entrenador ? '🧢 Entrenador' : a.nombre.split(' ')[0]}</b> {a.emoji} {a.mensaje}
+                    <b className="font-semibold">{a.soy_yo ? 'Vos' : a.entrenador ? 'Entrenador' : a.nombre.split(' ')[0]}</b> {a.emoji} {a.mensaje}
                   </span>
                 </li>
               ))}
@@ -181,7 +186,7 @@ function TarjetaMuro({ p, modo, nombreTipo, onEmoji, onMensaje }: { p: Publicaci
       )}
 
       {puedeAplaudir ? (
-        <div className="mt-2 flex items-center gap-1 border-t border-borde pt-2">
+        <div className="mt-2 flex items-center border-t border-borde pt-2 sm:gap-1">
           {EMOJIS_APLAUSO.map((e) => (
             <button
               key={e}
@@ -189,18 +194,18 @@ function TarjetaMuro({ p, modo, nombreTipo, onEmoji, onMensaje }: { p: Publicaci
               aria-label={mio?.emoji === e ? `Quitar ${e}` : `Aplaudir con ${e}`}
               aria-pressed={mio?.emoji === e}
               onClick={() => onEmoji(e)}
-              className={`flex min-h-11 min-w-11 items-center justify-center rounded-full text-xl transition-transform active:scale-125 ${mio?.emoji === e ? 'bg-azul/15 ring-2 ring-azul' : 'hover:bg-fondo'}`}
+              className={`flex min-h-11 min-w-11 items-center justify-center rounded-lg text-xl transition-transform active:scale-125 ${mio?.emoji === e ? 'bg-suave ring-2 ring-azul' : 'hover:bg-suave'}`}
             >
               {e}
             </button>
           ))}
-          <button type="button" onClick={onMensaje} className="ml-auto min-h-11 rounded-full px-3 text-sm font-semibold text-azul hover:bg-azul/10">
-            💬 {mio?.mensaje ? 'Editar' : 'Mensaje'}
+          <button type="button" onClick={onMensaje} className="ml-auto flex min-h-11 items-center gap-1 rounded-xl px-0.5 text-sm xl:px-2 font-semibold text-azul hover:bg-azul/10">
+            <Icono n="chat" tam={18} className="max-sm:hidden" /> {mio?.mensaje ? 'Editar' : 'Mensaje'}
           </button>
         </div>
       ) : (
         p.aplausos.length === 0 && (
-          <p className="mt-2 border-t border-borde pt-2 text-sm text-texto-2">{modo === 'alumno' ? 'Todavía sin aplausos. ¡Ya van a llegar! 💪' : ''}</p>
+          <p className="mt-2 border-t border-borde pt-2 text-sm text-texto-2">{modo === 'alumno' ? 'Todavía sin aplausos. ¡Ya van a llegar!' : ''}</p>
         )
       )}
     </article>
@@ -231,7 +236,7 @@ function FormMensaje({ p, onListo }: { p: PublicacionMuro; onListo: () => void }
             type="button"
             aria-pressed={emoji === e}
             onClick={() => setEmoji(e)}
-            className={`flex min-h-12 flex-1 items-center justify-center rounded-2xl text-2xl ${emoji === e ? 'bg-azul/15 ring-2 ring-azul' : 'bg-fondo'}`}
+            className={`flex min-h-12 flex-1 items-center justify-center rounded-xl text-2xl ${emoji === e ? 'bg-suave ring-2 ring-azul' : 'bg-superficie border border-borde'}`}
           >
             {e}
           </button>
@@ -239,7 +244,7 @@ function FormMensaje({ p, onListo }: { p: PublicacionMuro; onListo: () => void }
       </div>
       <div className="flex flex-wrap gap-2">
         {MENSAJES_RAPIDOS.map((m) => (
-          <button key={m} type="button" onClick={() => setTexto(m)} className="min-h-11 rounded-full border border-borde bg-superficie px-3 text-sm hover:border-azul">
+          <button key={m} type="button" onClick={() => setTexto(m)} className="min-h-11 rounded-lg border border-borde bg-superficie px-3 text-sm hover:border-azul">
             {m}
           </button>
         ))}
