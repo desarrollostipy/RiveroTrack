@@ -56,7 +56,7 @@ export default function RegistrarSesion() {
   const [intento, setIntento] = useState(0)
   const [existente, setExistente] = useState<SesionReg | null>(null)
   const [modo, setModo] = useState<'garmin' | 'manual'>('garmin')
-  // Rodaje: distancia, tiempo, ritmo promedio y máximo, calorías, temperatura y elevación (obligatorios).
+  // Rodaje: distancia, tiempo, ritmo promedio y máximo, frecuencia cardíaca promedio y máxima, calorías, temperatura y elevación (obligatorios).
   // ritmoRod = lo que escribió el alumno; null = se calcula con la distancia y el tiempo.
   const [ritmoRod, setRitmoRod] = useState<string | null>(null)
   const [ritmoMax, setRitmoMax] = useState('')
@@ -313,6 +313,11 @@ export default function RegistrarSesion() {
     const max = leerRitmo(ritmoMax)
     if (!max) return 'Ingresá el ritmo máximo (tu ritmo más rápido), por ejemplo 4:50.'
     if (ritmo && max > ritmo) return 'El ritmo máximo es el más rápido: no puede ser más lento que el promedio.'
+    const fcp = leerNumero(fcProm)
+    if (!fcp || fcp < 40 || fcp > 240) return 'Ingresá la frecuencia cardíaca promedio, por ejemplo 145.'
+    const fcm = leerNumero(fcMax)
+    if (!fcm || fcm < 40 || fcm > 240) return 'Ingresá la frecuencia cardíaca máxima, por ejemplo 168.'
+    if (fcm < fcp) return 'La frecuencia cardíaca máxima no puede ser menor que la promedio.'
     const kcal = leerNumero(calorias)
     if (!kcal || kcal > 10000) return 'Ingresá las calorías.'
     const temp = leerNumero(temperatura)
@@ -603,7 +608,7 @@ export default function RegistrarSesion() {
               </p>
               <p className="mt-1 text-texto-2">
                 {esRodaje
-                  ? 'Garmin no comparte el ritmo máximo, las calorías ni la temperatura en el link: completalos abajo.'
+                  ? 'Garmin no comparte en el link el ritmo máximo, la frecuencia cardíaca, las calorías ni la temperatura: completalos abajo.'
                   : conBloques || conReps
                   ? 'En pista usamos la distancia de tus repeticiones, no la del GPS. El link queda guardado para tu entrenador.'
                   : 'Revisá los datos abajo. El pulso no viene en el link: si querés, cargalo a mano.'}
@@ -719,6 +724,8 @@ export default function RegistrarSesion() {
             />
             <Campo id="reg-ritmo" label="Ritmo promedio (min/km)" placeholder="5:45" inputMode="numeric" value={ritmoRodaje} onChange={(e) => cambiarRodaje(distancia, formatearTiempoTipeo(e.target.value))} />
             <Campo id="reg-ritmo-max" label="Ritmo máximo (el más rápido)" placeholder="4:50" inputMode="numeric" value={ritmoMax} onChange={(e) => setRitmoMax(formatearTiempoTipeo(e.target.value))} />
+            <Campo id="reg-fcp" label="❤ Frecuencia cardíaca promedio" placeholder="145" inputMode="numeric" value={fcProm} onChange={(e) => setFcProm(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+            <Campo id="reg-fcm" label="❤ Frecuencia cardíaca máxima" placeholder="168" inputMode="numeric" value={fcMax} onChange={(e) => setFcMax(e.target.value.replace(/\D/g, '').slice(0, 3))} />
             <Campo id="reg-kcal" label="Calorías (kcal)" placeholder={estimadas ? `≈ ${estimadas}` : '600'} inputMode="numeric" value={calorias} onChange={(e) => setCalorias(e.target.value.replace(/\D/g, '').slice(0, 5))} />
             <Campo id="reg-temp" label="Temperatura (°C)" placeholder="28" inputMode="decimal" value={temperatura} onChange={(e) => setTemperatura(e.target.value)} />
             <Campo id="reg-elev" label="Elevación (m)" placeholder="45" inputMode="numeric" value={elevacion} onChange={(e) => setElevacion(e.target.value.replace(/\D/g, '').slice(0, 4))} />
