@@ -4,6 +4,36 @@
 import { lazy, useEffect, useRef, type ComponentType } from 'react'
 import { useLocation } from 'react-router'
 
+declare const __VERSION__: string
+/** Fecha y hora en que se publicó la versión que está abierta. */
+export const VERSION = typeof __VERSION__ === 'string' ? __VERSION__ : 'de prueba'
+
+/** Número del último SQL que esta versión necesita (ver version_base() en la base). */
+export const BASE_NECESARIA = 20261229
+
+/** Versión publicada en el servidor; null si no se pudo consultar. */
+export async function versionPublicada(): Promise<string | null> {
+  try {
+    const r = await fetch('/version.json', { cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    return r.ok ? (((await r.json()) as { version?: string }).version ?? null) : null
+  } catch {
+    return null
+  }
+}
+
+/** Baja la versión nueva y recarga la app. */
+export async function actualizarApp() {
+  const sw = 'serviceWorker' in navigator ? navigator.serviceWorker : null
+  const reg = await sw?.getRegistration().catch(() => undefined)
+  if (sw && reg) {
+    // Se espera a que la versión nueva tome el control (hasta 10 s) para no recargar la vieja.
+    const lista = new Promise<void>((ok) => sw.addEventListener('controllerchange', () => ok(), { once: true }))
+    await reg.update().catch(() => {})
+    if (reg.installing || reg.waiting) await Promise.race([lista, new Promise((ok) => setTimeout(ok, 10_000))])
+  }
+  window.location.reload()
+}
+
 const CLAVE = 'rivero-recarga'
 let versionNueva = false
 

@@ -8,6 +8,7 @@ import { esPinValido } from '../lib/acceso'
 import { guardarTema, preferenciaTema, type PreferenciaTema } from '../lib/tema'
 import { activarPush, desactivarPush, esIphoneSinInstalar, notificar, pushActivo, pushSoportado } from '../lib/push'
 import { Pantalla } from '../components/Pantalla'
+import { Version } from '../components/Version'
 import { Firma } from '../components/Firma'
 import { Icono, type NombreIcono } from '../components/Iconos'
 import { Avatar, Boton, Campo, estadoVigente, GloboEstado, MensajeError, MensajeOk, Tarjeta, Titulo } from '../components/ui'
@@ -34,6 +35,7 @@ export default function Perfil() {
           <Boton variante="borde" className="flex min-h-12 items-center justify-center gap-2" onClick={salir}>
             <Icono n="salir" /> Cerrar sesión
           </Boton>
+          <Version entrenador={perfil.rol === 'entrenador'} />
           <Firma className="mt-2" />
         </div>
       </div>
