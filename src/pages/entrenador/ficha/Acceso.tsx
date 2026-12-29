@@ -72,7 +72,7 @@ export function Acceso({ alumno, onCambio }: { alumno: Alumno; onCambio: () => v
       ) : (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-texto-2">Todavía no tiene acceso. Cargá su CI y la app genera un PIN temporal.</p>
-          <div className="flex items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2">
             <Campo id="ci-acceso" label="Número de CI" inputMode="numeric" value={ci} onChange={(e) => setCi(e.target.value.replace(/\D/g, ''))} className="flex-1" />
             <Boton onClick={crear} disabled={trabajando}>
               {trabajando ? 'Creando…' : 'Crear acceso'}

@@ -9,11 +9,15 @@ import { cargarEvalSemanas, RESULTADO_SEMANA, numerosSemana, SENSACION, type Eva
 import type { Alumno, SemanaCompleta } from '../../lib/tipos'
 import type { Perfil } from '../../lib/sesion'
 import { Pantalla } from '../../components/Pantalla'
-import { CuadritosSemana } from '../../components/Semana'
+import { CuadritosSemana, MarcaEstado } from '../../components/Semana'
+import { Icono } from '../../components/Iconos'
 import { FormEvalSemana } from '../../components/EvalSemana'
 import { Avatar, Cargando, Indicador, MensajeError, Pestanas, SelectorPeriodo } from '../../components/ui'
 
 type Fila = { a: Alumno; sem: SemanaCompleta | undefined; r: Resumen; ev: EvalSemana | null }
+
+const CLASE_CHIP = { cumplio: 'bg-ok/12 text-ok', parcial: 'bg-parcial/20 text-parcial-tinta', no_cumplio: 'bg-mal/12 text-mal' } as const
+const COLOR_MARCA = { cumplio: 'text-ok', parcial: 'text-parcial-tinta', no_cumplio: 'text-mal' } as const
 
 /** Resumen de la semana de cada alumno y su evaluación semanal (cumplió / parcial / no cumplió). */
 export default function ResumenSemanal() {
@@ -82,18 +86,20 @@ export default function ResumenSemanal() {
   const sesP = conPlan.reduce((t, f) => t + f.r.sesPlan, 0)
 
   return (
-    <Pantalla titulo="Resumen semanal" subtitulo="Cómo le fue a cada alumno y su evaluación de la semana" volver="/tablero">
-      <SelectorPeriodo
-        texto={rangoSemana(lunes)}
-        detalle={lunes === lunesDe(hoy) ? <span className="text-sm text-texto-2">Semana en curso</span> : undefined}
-        onAnterior={() => navigate(`/resumen-semanal?semana=${sumarDias(lunes, -7)}`, { replace: true })}
-        onSiguiente={() => navigate(`/resumen-semanal?semana=${sumarDias(lunes, 7)}`, { replace: true })}
-      />
+    <Pantalla ancho="ancho" titulo="Resumen semanal" subtitulo="Cómo le fue a cada alumno y su evaluación de la semana" volver="/tablero">
+      <div className="lg:max-w-96">
+        <SelectorPeriodo
+          texto={rangoSemana(lunes)}
+          detalle={lunes === lunesDe(hoy) ? <span className="text-sm text-texto-2">Semana en curso</span> : undefined}
+          onAnterior={() => navigate(`/resumen-semanal?semana=${sumarDias(lunes, -7)}`, { replace: true })}
+          onSiguiente={() => navigate(`/resumen-semanal?semana=${sumarDias(lunes, 7)}`, { replace: true })}
+        />
+      </div>
       <MensajeError>{error}</MensajeError>
       {!alumnos && !error && <Cargando />}
       {alumnos && (
         <>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
             <Indicador valor={`${evaluadas}/${conPlan.length}`} texto="semanas evaluadas" tono="azul" />
             <Indicador valor={`${sesH}/${sesP}`} texto="sesiones hechas" tono="ok" />
             <Indicador valor={`${formatoKm(totalKm)}`} texto={`km del grupo (de ${formatoKm(totalPlan)})`} tono="ok" />
@@ -106,20 +112,23 @@ export default function ResumenSemanal() {
             </p>
           )}
 
+          <div className="md:max-w-md">
           <Pestanas
             valor={filtro}
             onChange={setFiltro}
             opciones={[
-              { valor: 'pendientes', texto: `⏳ Sin evaluar (${conPlan.length - evaluadas})` },
-              { valor: 'todos', texto: `👥 Todos (${filas.length})` },
+              { valor: 'pendientes', texto: `Sin evaluar (${conPlan.length - evaluadas})` },
+              { valor: 'todos', texto: `Todos (${filas.length})` },
             ]}
           />
+          </div>
 
           {visibles.length === 0 && (
-            <p className="rounded-2xl bg-ok/10 p-4 text-center font-semibold text-ok">✓ Todas las semanas con plan ya están evaluadas.</p>
+            <p className="flex items-center justify-center gap-2 rounded-2xl bg-ok/10 p-4 text-center font-semibold text-ok">
+              <Icono n="ok" /> Todas las semanas con plan ya están evaluadas.</p>
           )}
 
-          <ul className="flex flex-col gap-2">
+          <ul className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
             {visibles.map((f) => (
               <TarjetaAlumno
                 key={f.a.id}
@@ -167,21 +176,19 @@ function TarjetaAlumno({
   const { a, r, ev, sem } = f
   const chip = ev ? RESULTADO_SEMANA[ev.resultado] : null
   return (
-    <li className={`rounded-3xl border-2 bg-superficie ${abierto ? 'border-azul' : 'border-borde'}`}>
-      <button type="button" onClick={onAbrir} aria-expanded={abierto} className="flex w-full flex-col gap-2 p-3 text-left">
+    <li className={`min-w-0 rounded-3xl border bg-superficie ${abierto ? 'border-azul ring-2 ring-azul/20' : 'border-borde'}`}>
+      <button type="button" onClick={onAbrir} aria-expanded={abierto} className="flex w-full flex-col gap-2 rounded-3xl p-4 text-left">
         <span className="flex items-center gap-2">
           <Avatar url={avatar} nombre={a.nombre} tam={36} />
           <span className="min-w-0 flex-1 truncate font-semibold">{a.nombre}</span>
           {chip ? (
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${chip.clase}`}>{chip.texto}</span>
+            <span className={`shrink-0 rounded-md px-2 py-0.5 text-sm font-semibold ${CLASE_CHIP[ev!.resultado]}`}>{chip.texto}</span>
           ) : r.sesPlan ? (
-            <span className="shrink-0 rounded-full border border-azul px-2 py-0.5 text-xs font-bold text-azul">Sin evaluar</span>
+            <span className="shrink-0 rounded-md bg-suave px-2 py-0.5 text-sm font-semibold text-azul">Sin evaluar</span>
           ) : (
-            <span className="shrink-0 rounded-full bg-borde px-2 py-0.5 text-xs text-texto-2">{r.hayPlan ? 'Sin sesiones' : 'Sin plan'}</span>
+            <span className="shrink-0 rounded-md bg-suave px-2 py-0.5 text-sm font-semibold text-texto-2">{r.hayPlan ? 'Sin sesiones' : 'Sin plan'}</span>
           )}
-          <span aria-hidden="true" className="text-azul">
-            {abierto ? '▲' : '▼'}
-          </span>
+          <Icono n="abajo" tam={20} className={`text-azul ${abierto ? 'rotate-180' : ''}`} />
         </span>
         {r.sesPlan > 0 && (
           <>
@@ -193,14 +200,20 @@ function TarjetaAlumno({
                 <b className="font-mono">{formatoKm(r.kmHecho)}</b>/{formatoKm(r.kmPlan)} km
               </span>
               {(r.evals.cumplio > 0 || r.evals.parcial > 0 || r.evals.no_cumplio > 0) && (
-                <span className="font-mono" title="Evaluaciones de cada sesión">
-                  🟢{r.evals.cumplio} 🟡{r.evals.parcial} 🔴{r.evals.no_cumplio}
+                <span className="flex items-center gap-2" title="Evaluaciones de cada sesión">
+                  {(['cumplio', 'parcial', 'no_cumplio'] as const).map((v) => (
+                    <span key={v} className={`flex items-center gap-1 font-semibold ${COLOR_MARCA[v]}`}>
+                      <MarcaEstado estado={v} />
+                      <span className="sr-only">{RESULTADO_SEMANA[v].texto}:</span>
+                      {r.evals[v]}
+                    </span>
+                  ))}
                 </span>
               )}
-              {r.sinEvaluar > 0 && <span className="font-semibold text-azul">📝 {r.sinEvaluar} sin evaluar</span>}
+              {r.sinEvaluar > 0 && <span className="font-semibold text-azul">{r.sinEvaluar} sin evaluar</span>}
             </span>
-            <span className="block h-1.5 overflow-hidden rounded-full bg-borde">
-              <span className="block h-full rounded-full bg-ok" style={{ width: `${Math.min(100, r.kmPlan ? (100 * r.kmHecho) / r.kmPlan : 0)}%` }} />
+            <span className="corte-avance block h-2 bg-borde">
+              <span className="corte-avance block h-full bg-hecho" style={{ width: `${Math.min(100, r.kmPlan ? (100 * r.kmHecho) / r.kmPlan : 0)}%` }} />
             </span>
           </>
         )}
@@ -221,23 +234,30 @@ function TarjetaAlumno({
             .sort((x, y) => x.fecha.localeCompare(y.fecha) || x.turno - y.turno)
             .map((s) => (
               <p key={s.id} className="flex items-center justify-between gap-2 text-sm">
-                <span className="min-w-0 truncate">
-                  {s.evaluacion ? RESULTADO_SEMANA[s.evaluacion.resultado].emoji : s.registro ? '📝' : s.fecha < hoy ? '✖️' : '⏳'}{' '}
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className={`flex w-4 shrink-0 justify-center ${s.evaluacion ? COLOR_MARCA[s.evaluacion.resultado] : s.registro ? 'text-azul' : s.fecha < hoy ? 'text-mal' : 'text-texto-2'}`}>
+                    {s.evaluacion ? <MarcaEstado estado={s.evaluacion.resultado} /> : <Icono n={s.registro ? 'evaluar' : s.fecha < hoy ? 'cerrar' : 'reloj'} tam={16} />}
+                    <span className="sr-only">
+                      {s.evaluacion ? RESULTADO_SEMANA[s.evaluacion.resultado].texto : s.registro ? 'Por evaluar' : s.fecha < hoy ? 'Sin registro' : 'Próximo'}
+                    </span>
+                  </span>
+                  <span className="truncate">
                   {new Date(`${s.fecha}T12:00:00`).toLocaleDateString('es-PY', { weekday: 'short' })} · {s.resumen || s.tipo}
+                  </span>
                 </span>
                 {s.registro && !s.evaluacion && (
                   <Link to={`/evaluar/${s.id}`} className="shrink-0 font-semibold text-azul">
-                    Evaluar ›
+                    Evaluar
                   </Link>
                 )}
               </p>
             ))}
-          <div className="flex flex-wrap gap-3 text-sm font-semibold">
-            <Link to={`/alumnos/${a.id}`} className="text-azul">
-              Ver ficha ›
+          <div className="flex flex-wrap gap-x-4 text-sm font-semibold">
+            <Link to={`/alumnos/${a.id}`} className="flex min-h-11 items-center text-azul">
+              Ver ficha
             </Link>
-            <Link to={`/alumnos/${a.id}/plan?semana=${lunes}`} className="text-azul">
-              Ver plan de la semana ›
+            <Link to={`/alumnos/${a.id}/plan?semana=${lunes}`} className="flex min-h-11 items-center text-azul">
+              Ver plan de la semana
             </Link>
           </div>
           {r.sesPlan > 0 &&

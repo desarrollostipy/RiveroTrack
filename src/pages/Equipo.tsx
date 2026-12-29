@@ -5,7 +5,8 @@ import { supabase } from '../lib/supabase'
 import { aplausosNuevos, marcarAplausosVistos, type Aplauso, type PublicacionMuro } from '../lib/aplausos'
 import { Pantalla } from '../components/Pantalla'
 import { Muro } from '../components/comunidad/Muro'
-import { Boton } from '../components/ui'
+import { Icono } from '../components/Iconos'
+import { Boton, Tarjeta } from '../components/ui'
 
 /** Muro del equipo con aplausos (alumno y entrenador). */
 export default function Equipo() {
@@ -26,13 +27,17 @@ export default function Equipo() {
 
   return (
     <Pantalla
-      titulo="👏 Muro del equipo"
+      ancho="ancho"
+      titulo="Muro del equipo"
       subtitulo={esEntrenador ? 'Las sesiones de los últimos 7 días: aplaudí a tus alumnos' : 'Lo que entrenaron tus compañeros esta semana'}
       volver={esEntrenador ? '/herramientas' : '/hoy'}
     >
       {nuevos.length > 0 && (
-        <p role="status" className="animate-pop rounded-3xl bg-volt px-4 py-3 text-center font-semibold text-[#0B1B3A]">
-          🎉 Recibiste {nuevos.length} {nuevos.length === 1 ? 'aplauso nuevo' : 'aplausos nuevos'}: {[...new Set(nuevos.map((a) => a.emoji))].join('')}
+        <p role="status" className="flex animate-pop items-center gap-3 rounded-3xl bg-suave px-4 py-3 font-semibold">
+          <Icono n="aplauso" className="text-azul" />
+          <span>
+            Recibiste {nuevos.length} {nuevos.length === 1 ? 'aplauso nuevo' : 'aplausos nuevos'}: {[...new Set(nuevos.map((a) => a.emoji))].join('')}
+          </span>
         </p>
       )}
       {!esEntrenador && <AparecerEnMuro onCambio={() => setVersion((v) => v + 1)} />}
@@ -47,13 +52,15 @@ function AparecerEnMuro({ onCambio }: { onCambio: () => void }) {
   const [guardando, setGuardando] = useState(false)
   if (alumno.en_ranking !== false) return null
   return (
-    <div className="rounded-3xl border border-dashed border-azul/60 bg-superficie p-4">
+    <Tarjeta className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-4">
+      <div>
       <p className="font-semibold">Todavía no aparecés en el muro ni en el ranking</p>
       <p className="mt-1 text-sm text-texto-2">
         Igual podés ver y aplaudir a tus compañeros. Si aparecés, ellos ven tus km, tiempo y ritmo (nunca salud ni comentarios).
       </p>
+      </div>
       <Boton
-        className="mt-3 w-full"
+        className="w-full shrink-0 md:w-auto"
         disabled={guardando}
         onClick={async () => {
           setGuardando(true)
@@ -63,8 +70,8 @@ function AparecerEnMuro({ onCambio }: { onCambio: () => void }) {
           onCambio()
         }}
       >
-        {guardando ? 'Guardando…' : '👋 Quiero aparecer'}
+        {guardando ? 'Guardando…' : 'Quiero aparecer'}
       </Boton>
-    </div>
+    </Tarjeta>
   )
 }

@@ -4,9 +4,9 @@ import { gestionarAcceso } from '../lib/api'
 import { esCiValida, esPinValido, limpiarCi } from '../lib/acceso'
 import { leerNumero } from '../lib/formato'
 import type { Nivel } from '../lib/tipos'
-import { Pantalla } from '../components/Pantalla'
+import { MarcoAcceso } from '../components/MarcoAcceso'
 import { AvisoPrivacidad } from '../components/AvisoPrivacidad'
-import { AreaTexto, Boton, Campo, MensajeError, Opciones, Tarjeta } from '../components/ui'
+import { AreaTexto, Boton, Campo, MensajeError, Opciones, Tarjeta, Titulo } from '../components/ui'
 
 // Registro de alumnos nuevos desde la pantalla de ingreso.
 // Queda pendiente hasta que el entrenador lo acepta.
@@ -68,10 +68,9 @@ export default function Registro() {
   }
 
   return (
-    <main className="min-h-dvh">
-      <Pantalla titulo="Soy alumno nuevo" subtitulo="Completá tus datos y tu entrenador te da de alta" volver="/">
-        <form onSubmit={enviar} noValidate className="flex flex-col gap-4">
-          <Campo id="r-nombre" label="Nombre y apellido" autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+    <MarcoAcceso titulo="Soy alumno nuevo" subtitulo="Completá tus datos y tu entrenador te da de alta" lema="Sumate al equipo." volver="/">
+        <form onSubmit={enviar} noValidate className="grid items-start gap-4 md:grid-cols-2 [&>*]:min-w-0">
+          <Campo id="r-nombre" className="md:col-span-2" label="Nombre y apellido" autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)} />
           <Campo
             id="r-ci"
             label="Número de CI"
@@ -93,6 +92,7 @@ export default function Registro() {
           />
           <Campo id="r-nac" label="Fecha de nacimiento (opcional)" type="date" value={nacimiento} onChange={(e) => setNacimiento(e.target.value)} />
           <Opciones
+            className="md:col-span-2"
             label="¿Cómo te considerás? (opcional)"
             valor={nivel}
             onChange={(v) => setNivel(v === nivel ? null : v)}
@@ -102,22 +102,23 @@ export default function Registro() {
               { valor: 'avanzado', texto: 'Compito' },
             ]}
           />
-          <Campo id="r-obj" label="Tu objetivo (opcional)" placeholder="Ej: correr mi primer 10K" value={objetivo} onChange={(e) => setObjetivo(e.target.value)} />
-          <div className="grid grid-cols-2 gap-3">
+          <Campo id="r-obj" className="md:col-span-2" label="Tu objetivo (opcional)" placeholder="Ej: correr mi primer 10K" value={objetivo} onChange={(e) => setObjetivo(e.target.value)} />
+          <div className="grid grid-cols-2 gap-3 md:col-span-2">
             <Campo id="r-alt" label="Altura en cm (opcional)" inputMode="numeric" value={altura} onChange={(e) => setAltura(e.target.value.replace(/\D/g, ''))} />
             <Campo id="r-peso" label="Peso en kg (opcional)" inputMode="decimal" value={peso} onChange={(e) => setPeso(e.target.value)} />
           </div>
           <AreaTexto
             id="r-com"
+            className="md:col-span-2"
             label="¿Algo que tu entrenador deba saber? (opcional)"
             placeholder="Lesiones, horarios, carreras que ya corriste…"
             value={comentario}
             onChange={(e) => setComentario(e.target.value)}
           />
 
-          <Tarjeta className="flex flex-col gap-3 border-azul/30">
-            <p className="font-semibold">Elegí tu PIN</p>
-            <p className="-mt-2 text-sm text-texto-2">6 números que solo vos conozcas. Lo vas a usar con tu CI para ingresar.</p>
+          <Tarjeta className="flex flex-col gap-3 md:col-span-2">
+            <Titulo>Elegí tu PIN</Titulo>
+            <p className="-mt-3 text-sm text-texto-2">6 números que solo vos conozcas. Lo vas a usar con tu CI para ingresar.</p>
             <div className="grid grid-cols-2 gap-3">
               <Campo
                 id="r-pin"
@@ -148,7 +149,7 @@ export default function Registro() {
             <input id="r-sitio" tabIndex={-1} autoComplete="off" value={sitioWeb} onChange={(e) => setSitioWeb(e.target.value)} />
           </div>
 
-          <label className="flex items-start gap-3 text-sm">
+          <label className="flex min-h-11 items-start gap-3 text-sm md:col-span-2">
             <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-azul)]" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} />
             <span>
               Leí y acepto el{' '}
@@ -159,13 +160,14 @@ export default function Registro() {
             </span>
           </label>
 
-          <MensajeError>{error}</MensajeError>
-          <Boton type="submit" disabled={enviando} className="min-h-12">
+          <div className="empty:hidden md:col-span-2">
+            <MensajeError>{error}</MensajeError>
+          </div>
+          <Boton type="submit" disabled={enviando} className="min-h-12 md:col-span-2">
             {enviando ? 'Enviando…' : 'Enviar solicitud'}
           </Boton>
         </form>
         <AvisoPrivacidad abierto={verAviso} onCerrar={() => setVerAviso(false)} />
-      </Pantalla>
-    </main>
+    </MarcoAcceso>
   )
 }

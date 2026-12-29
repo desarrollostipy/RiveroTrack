@@ -9,6 +9,7 @@ import { notificar } from '../../lib/push'
 import { subirComprobante, type Comprobante } from '../../lib/cobros'
 import type { Cuota } from '../../lib/tipos'
 import { Pantalla } from '../../components/Pantalla'
+import { Icono } from '../../components/Iconos'
 import { ESTADO_COMPROBANTE, VerArchivo } from '../../components/Comprobantes'
 import { Boton, Campo, Cargando, Hoja, MensajeError, MensajeOk, Tarjeta, Titulo, Vacio } from '../../components/ui'
 
@@ -49,28 +50,31 @@ export default function MisPagos() {
   }
 
   return (
-    <Pantalla titulo="💳 Mis pagos" volver="/perfil">
+    <Pantalla titulo="Mis pagos" volver="/perfil" ancho="ancho">
       <MensajeOk>{aviso}</MensajeOk>
-      <div className={`rounded-2xl p-4 ${deuda ? 'bg-mal text-sobre-mal' : 'bg-ok/15 text-ok'}`}>
-        <p className="text-sm opacity-90">{deuda ? 'Tenés pendiente' : 'Estás al día'}</p>
-        <p className="font-titulo text-3xl font-extrabold">{deuda ? formatoGs(deuda) : '✓'}</p>
-        {deuda > 0 && <p className="text-sm opacity-90">{pendientes.map((c) => nombreMes(c.periodo)).join(', ')}</p>}
-      </div>
-
-      {aInformar.length > 0 && (
-        <Boton onClick={() => setAbierta(true)}>📤 Informar pago por transferencia</Boton>
-      )}
-      {pendientes.length > 0 && aInformar.length === 0 && <p className="text-center text-sm text-texto-2">Tu comprobante está en revisión. Te avisamos cuando lo apruebe tu entrenador.</p>}
+      <div className="grid items-start gap-3 md:grid-cols-2 md:gap-4">
+      <div className="flex min-w-0 flex-col gap-3 md:gap-4">
+      <Tarjeta>
+        <p className="text-texto-2">{deuda ? 'Tenés pendiente' : 'Estás al día'}</p>
+        <p className={`font-titulo text-4xl font-bold ${deuda ? 'text-mal' : 'text-ok'}`}>{deuda ? formatoGs(deuda) : <Icono n="ok" tam={40} />}</p>
+        {deuda > 0 && <p className="text-sm text-texto-2">{pendientes.map((c) => nombreMes(c.periodo)).join(', ')}</p>}
+        {aInformar.length > 0 && (
+          <Boton className="mt-3 flex min-h-12 w-full items-center justify-center gap-2" onClick={() => setAbierta(true)}>
+            <Icono n="subir" tam={20} /> Informar pago por transferencia
+          </Boton>
+        )}
+        {pendientes.length > 0 && aInformar.length === 0 && <p className="mt-3 rounded-xl bg-suave px-3 py-2 text-sm">Tu comprobante está en revisión. Te avisamos cuando lo apruebe tu entrenador.</p>}
+      </Tarjeta>
 
       {comprobantes.length > 0 && (
         <Tarjeta>
           <Titulo>Comprobantes enviados</Titulo>
           <ul className="flex flex-col gap-2">
             {comprobantes.map((c) => (
-              <li key={c.id} className="rounded-xl bg-fondo p-3">
+              <li key={c.id} className="rounded-xl bg-suave p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-semibold">{formatoGs(c.monto)}</span>
-                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${ESTADO_COMPROBANTE[c.estado].clase}`}>{ESTADO_COMPROBANTE[c.estado].texto}</span>
+                  <span className="font-titulo font-bold">{formatoGs(c.monto)}</span>
+                  <span className={`rounded-md px-2 py-0.5 text-sm font-semibold ${ESTADO_COMPROBANTE[c.estado].clase}`}>{ESTADO_COMPROBANTE[c.estado].texto}</span>
                 </div>
                 <p className="text-sm text-texto-2">
                   {cuotas
@@ -93,8 +97,9 @@ export default function MisPagos() {
           </ul>
         </Tarjeta>
       )}
+      </div>
 
-      <Tarjeta>
+      <Tarjeta className="min-w-0">
         <Titulo>Mis cuotas</Titulo>
         {cuotas.length === 0 ? (
           <Vacio>Todavía no hay cuotas.</Vacio>
@@ -108,8 +113,8 @@ export default function MisPagos() {
                 </span>
                 <span className="text-right">
                   <span className="block font-mono">{formatoGs(c.monto)}</span>
-                  <span className={`text-xs font-bold ${c.estado === 'pagada' ? 'text-ok' : enRevision.has(c.id) ? 'text-[#9A6B00]' : c.vencimiento < hoy ? 'text-mal' : 'text-texto-2'}`}>
-                    {c.estado === 'pagada' ? '✓ Pagada' : enRevision.has(c.id) ? 'En revisión' : c.vencimiento < hoy ? 'Vencida' : 'Pendiente'}
+                  <span className={`inline-block rounded-md px-2 py-0.5 text-sm font-semibold ${c.estado === 'pagada' ? 'bg-ok/12 text-ok' : enRevision.has(c.id) ? 'bg-parcial/20 text-parcial-tinta' : c.vencimiento < hoy ? 'bg-mal/12 text-mal' : 'bg-suave text-texto-2'}`}>
+                    {c.estado === 'pagada' ? 'Pagada' : enRevision.has(c.id) ? 'En revisión' : c.vencimiento < hoy ? 'Vencida' : 'Pendiente'}
                   </span>
                 </span>
               </li>
@@ -117,6 +122,7 @@ export default function MisPagos() {
           </ul>
         )}
       </Tarjeta>
+      </div>
 
       <InformarPago
         alumnoId={alumno.id}
@@ -217,7 +223,7 @@ function InformarPago({ alumnoId, cuotas, abierta, onCerrar, onListo }: { alumno
           id="pg-archivo"
           type="file"
           accept="image/*,application/pdf"
-          className="block w-full rounded-xl border border-borde bg-superficie p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-azul file:px-3 file:py-2 file:font-semibold file:text-white"
+          className="block w-full rounded-xl border border-borde bg-superficie p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-azul file:px-3 file:py-2 file:font-semibold file:text-sobre-azul"
           onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
         />
         <p className="mt-1 text-xs text-texto-2">Solo lo ven vos y tu entrenador.</p>

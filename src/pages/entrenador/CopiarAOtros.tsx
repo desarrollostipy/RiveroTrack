@@ -9,6 +9,32 @@ import { Boton, Hoja, MensajeError } from '../../components/ui'
 
 type FilaSesion = Record<string, unknown> & { fecha: string; turno: number }
 
+export const FALTA_BASE = 'Falta actualizar la base de datos. No se tocó ningún plan.'
+
+/** Reemplaza la semana de un alumno en un solo paso (si ya registró sesiones, se omite). */
+export async function copiarSemana(
+  alumnoId: string,
+  semana: string,
+  nota: string,
+  sesiones: object[],
+  publicar: boolean,
+): Promise<{ resultado: 'copiado' | 'omitido' | 'falta' | 'error'; mensaje?: string }> {
+  const { data, error } = await supabase.rpc('copiar_semana', {
+    p_alumno_id: alumnoId,
+    p_semana: semana,
+    p_nota: nota.trim() || null,
+    p_sesiones: sesiones.map((s) => {
+      const { id: _id, plan_id: _p, created_at: _c, updated_at: _u, ...resto } = s as Record<string, unknown>
+      return resto
+    }),
+    p_publicar: publicar,
+  })
+  if (error?.code === 'PGRST202' || error?.code === '42883') return { resultado: 'falta' }
+  if (error) return { resultado: 'error', mensaje: mensajeError(error, 'no se pudo confirmar la copia') }
+  if (data === 'copiado' || data === 'omitido') return { resultado: data }
+  return { resultado: 'error', mensaje: 'no se pudo confirmar la copia' }
+}
+
 /**
  * Copia el plan de esta semana a otros alumnos (por ejemplo, a todo un grupo).
  * Si un alumno ya registró sesiones esa semana, no se le toca el plan.
@@ -39,6 +65,7 @@ export function CopiarAOtros({
 
   useEffect(() => {
     if (!abierta) return
+    setError('')
     supabase
       .from('alumnos')
       .select('id, nombre, grupo_id')
@@ -48,69 +75,60 @@ export function CopiarAOtros({
       .then(({ data }) => setAlumnos((data ?? []) as Alumno[]))
   }, [abierta, alumnoOrigen])
 
-  const alternar = (id: string) => setElegidos((s) => (s.has(id) ? (s.delete(id), new Set(s)) : new Set(s.add(id))))
+  const alternar = (id: string) => setElegidos((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])))
   const elegirGrupo = (grupoId: string) => setElegidos(new Set(alumnos.filter((a) => a.grupo_id === grupoId).map((a) => a.id)))
 
   async function copiar() {
     setError('')
-    if (!elegidos.size) return setError('Elegí al menos un alumno.')
-    const copiados: string[] = []
-    const omitidos: string[] = []
-    try {
-      for (const a of alumnos.filter((x) => elegidos.has(x.id))) {
-        setTrabajando(`Copiando a ${a.nombre}…`)
-        const { data: plan, error: e1 } = await supabase
-          .from('planes_semanales')
-          .upsert({ alumno_id: a.id, semana_inicio: lunes }, { onConflict: 'alumno_id,semana_inicio' })
-          .select('id')
-          .single()
-        if (e1) throw e1
-        const planId = (plan as { id: string }).id
-        const { data: existentes } = await supabase.from('sesiones_planificadas').select('id, sesiones_registradas(id)').eq('plan_id', planId)
-        const conRegistro = ((existentes ?? []) as { sesiones_registradas: unknown }[]).some((s) =>
-          Array.isArray(s.sesiones_registradas) ? s.sesiones_registradas.length > 0 : Boolean(s.sesiones_registradas),
-        )
-        if (conRegistro) {
-          omitidos.push(a.nombre)
-          continue
-        }
-        // Si no se pudo borrar la semana anterior, no se copia (si no, las sesiones quedarían duplicadas).
-        const { error: eBorrar } = await supabase.from('sesiones_planificadas').delete().eq('plan_id', planId)
-        if (eBorrar) throw eBorrar
-        if (sesiones.length) {
-          // La carrera vinculada es de otro alumno: se busca la de este alumno en la misma fecha.
-          const conCarrera = sesiones.filter((s) => (s as { competencia_id?: string | null }).competencia_id)
-          let carreraDe = new Map<string, string>()
-          if (conCarrera.length) {
-            const { data: cs } = await supabase.from('competencias').select('id, fecha').eq('alumno_id', a.id).neq('estado', 'rechazada').in('fecha', conCarrera.map((s) => s.fecha))
-            carreraDe = new Map(((cs ?? []) as { id: string; fecha: string }[]).map((c) => [c.fecha, c.id]))
-          }
-          const filas = sesiones.map(({ id: _id, plan_id: _p, ...resto }) => ({
-            ...resto,
-            ...('competencia_id' in resto ? { competencia_id: resto.competencia_id ? (carreraDe.get(resto.fecha) ?? null) : null } : {}),
-            plan_id: planId,
-          }))
-          const { error: e2 } = await supabase.from('sesiones_planificadas').insert(filas)
-          if (e2) throw e2
-        }
-        await supabase
-          .from('planes_semanales')
-          .update({ nota_semana: nota.trim() || null, ...(publicar ? { estado: 'publicado', publicado_at: new Date().toISOString() } : {}) })
-          .eq('id', planId)
-        copiados.push(a.id)
-      }
-      if (publicar && copiados.length) notificar({ tipo: 'plan_publicado', alumno_ids: copiados, semana: lunes })
+    if (!sesiones.length) return setError('Esta semana está vacía: no hay nada para copiar.')
+    const destino = alumnos.filter((x) => elegidos.has(x.id))
+    if (!destino.length) return setError('Elegí al menos un alumno.')
+    setTrabajando('Revisando los planes…')
+    const { data, error: eRevisar } = await supabase
+      .from('planes_semanales')
+      .select('alumno_id, estado, sesiones_planificadas(id)')
+      .eq('semana_inicio', lunes)
+      .in('alumno_id', destino.map((a) => a.id))
+    if (eRevisar) {
       setTrabajando('')
-      setElegidos(new Set())
-      onCerrar()
-      onListo(
-        `Plan copiado a ${copiados.length} alumno${copiados.length === 1 ? '' : 's'}${publicar ? ' y publicado' : ' (en borrador)'}.` +
-          (omitidos.length ? ` No se tocó a ${omitidos.join(', ')}: ya registraron sesiones esta semana.` : ''),
-      )
-    } catch (e) {
-      setTrabajando('')
-      setError(mensajeError(e))
+      return setError(mensajeError(eRevisar, 'No se pudieron revisar los planes. No se copió nada.'))
     }
+    const conPlan = ((data ?? []) as { estado: string; sesiones_planificadas: unknown[] }[]).filter((p) => p.estado === 'publicado' || p.sesiones_planificadas.length > 0)
+    const publicados = conPlan.filter((p) => p.estado === 'publicado').length
+    const reemplaza = conPlan.length
+      ? `${conPlan.length} ya ${conPlan.length === 1 ? 'tiene' : 'tienen'} plan esa semana (${publicados} publicado${publicados === 1 ? '' : 's'}) y se ${conPlan.length === 1 ? 'reemplaza' : 'reemplazan'}.${publicados && !publicar ? ' Los publicados quedan en borrador y el alumno deja de verlos.' : ''}`
+      : 'Ninguno tiene plan esa semana.'
+    if (!confirm(`Copiar a ${destino.length} alumno${destino.length === 1 ? '' : 's'}. ${reemplaza} ¿Seguir?`)) return setTrabajando('')
+
+    const copiados: { id: string; nombre: string }[] = []
+    const omitidos: string[] = []
+    const fallidos: { id: string; texto: string }[] = []
+    for (const a of destino) {
+      setTrabajando(`Copiando a ${a.nombre}…`)
+      const r = await copiarSemana(a.id, lunes, nota, sesiones, publicar)
+      if (r.resultado === 'falta') {
+        setTrabajando('')
+        return setError(FALTA_BASE)
+      }
+      if (r.resultado === 'copiado') copiados.push(a)
+      else if (r.resultado === 'omitido') omitidos.push(a.nombre)
+      else fallidos.push({ id: a.id, texto: `${a.nombre} (${r.mensaje})` })
+    }
+    if (publicar && copiados.length) notificar({ tipo: 'plan_publicado', alumno_ids: copiados.map((a) => a.id), semana: lunes })
+    setTrabajando('')
+
+    const hecho = copiados.length
+      ? `Plan copiado ${publicar ? 'y publicado' : '(en borrador)'} a: ${copiados.map((a) => a.nombre).join(', ')}.`
+      : 'No se copió el plan a nadie.'
+    const saltados = omitidos.length ? ` No se tocó a ${omitidos.join(', ')}: ya registraron sesiones esta semana.` : ''
+    // Con fallos el panel queda abierto, con los que faltan ya elegidos para reintentar.
+    if (fallidos.length) {
+      setElegidos(new Set(fallidos.map((x) => x.id)))
+      return setError(`${hecho}${saltados} Falló con: ${fallidos.map((x) => x.texto).join(', ')}. Revisá su plan antes de reintentar.`)
+    }
+    setElegidos(new Set())
+    onCerrar()
+    onListo(hecho + saltados)
   }
 
   return (
@@ -128,23 +146,23 @@ export function CopiarAOtros({
           ))}
         </div>
       )}
-      <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
+      <ul className="grid max-h-72 gap-1 overflow-y-auto sm:grid-cols-2">
         {alumnos.map((a) => (
           <li key={a.id}>
-            <label className="flex min-h-11 items-center gap-3 rounded-xl px-2 hover:bg-superficie">
-              <input type="checkbox" className="h-5 w-5" checked={elegidos.has(a.id)} onChange={() => alternar(a.id)} />
+            <label className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2 hover:bg-suave ${elegidos.has(a.id) ? 'bg-suave font-semibold' : ''}`}>
+              <input type="checkbox" className="h-5 w-5 shrink-0 accent-azul" checked={elegidos.has(a.id)} onChange={() => alternar(a.id)} />
               <span>{a.nombre}</span>
             </label>
           </li>
         ))}
       </ul>
       <label className="flex min-h-11 items-center gap-3">
-        <input type="checkbox" className="h-5 w-5" checked={publicar} onChange={(e) => setPublicar(e.target.checked)} />
+        <input type="checkbox" className="h-5 w-5 shrink-0 accent-azul" checked={publicar} onChange={(e) => setPublicar(e.target.checked)} />
         <span>Publicar directamente (les llega el aviso)</span>
       </label>
       {trabajando && <p role="status" className="font-semibold text-azul">{trabajando}</p>}
-      <MensajeError>{error}</MensajeError>
-      <Boton onClick={copiar} disabled={!!trabajando}>
+      <MensajeError>{sesiones.length ? error : 'Esta semana está vacía: no hay nada para copiar.'}</MensajeError>
+      <Boton onClick={copiar} disabled={!!trabajando || !sesiones.length}>
         Copiar a {elegidos.size} alumno{elegidos.size === 1 ? '' : 's'}
       </Boton>
     </Hoja>

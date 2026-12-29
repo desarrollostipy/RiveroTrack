@@ -26,6 +26,7 @@ import {
   type SintomasDia,
 } from '../../lib/ciclo'
 import { Pantalla } from '../../components/Pantalla'
+import { Icono } from '../../components/Iconos'
 import { Boton, Cargando, MensajeError, Opciones, Pestanas, Selector, Tarjeta, Titulo } from '../../components/ui'
 
 type Tab = 'hoy' | 'calendario' | 'aprendido' | 'ajustes'
@@ -47,7 +48,11 @@ export default function Ciclo() {
     <Pantalla titulo="Mi ciclo" volver="/hoy">
       {!datos.perfil ? (
         <Tarjeta className="border-ciclo/30 bg-ciclo-fondo text-ciclo">
-          <Titulo>🌸 Personalicemos tu ciclo</Titulo>
+          <Titulo>
+            <span className="flex items-center gap-2">
+              <Icono n="ciclo" /> Personalicemos tu ciclo
+            </span>
+          </Titulo>
           <p className="mb-3 text-sm">Con unas preguntas rápidas las fechas y consejos se ajustan a vos. Lo ves solo vos, salvo lo que elijas compartir.</p>
           <FormPerfil alumnoId={alumno.id} perfil={null} onListo={datos.recargar} />
         </Tarjeta>
@@ -57,10 +62,10 @@ export default function Ciclo() {
             valor={tab}
             onChange={setTab}
             opciones={[
-              { valor: 'hoy', texto: '🌸 Hoy' },
-              { valor: 'calendario', texto: '📅 Mes' },
-              { valor: 'aprendido', texto: '💡 Vos' },
-              { valor: 'ajustes', texto: '⚙️ Ajustes' },
+              { valor: 'hoy', texto: 'Hoy' },
+              { valor: 'calendario', texto: 'Mes' },
+              { valor: 'aprendido', texto: 'Vos' },
+              { valor: 'ajustes', texto: 'Ajustes' },
             ]}
           />
           {tab === 'hoy' && <TabHoy alumnoId={alumno.id} {...datos} perfil={datos.perfil} />}
@@ -73,6 +78,9 @@ export default function Ciclo() {
     </Pantalla>
   )
 }
+
+// Elegido en color del módulo, con texto legible en claro y en oscuro.
+const OPCION_CICLO = '[&_button[aria-pressed=true]]:!text-superficie'
 
 type Datos = { alumnoId: string; registros: RegistroCiclo[]; perfil: PerfilCiclo; sintomas: SintomasDia[]; recargar: () => void }
 
@@ -99,18 +107,19 @@ function TabHoy({ alumnoId, registros, perfil, sintomas, recargar }: Datos) {
   }
 
   return (
-    <>
-      <section className="rounded-2xl border border-ciclo/20 bg-ciclo-fondo p-4 text-ciclo" aria-label="Mi ciclo hoy">
+    <div className="grid items-start gap-3 md:grid-cols-2 md:gap-4">
+      <div className="flex min-w-0 flex-col gap-3 md:gap-4">
+      <section className="rounded-3xl border border-ciclo/20 bg-ciclo-fondo p-4 text-ciclo md:p-5" aria-label="Mi ciclo hoy">
         {e ? (
           <>
             <p className="text-sm font-semibold">Día {e.dia} de tu ciclo</p>
             {e.fase ? (
-              <p className="font-titulo text-2xl font-extrabold">
-                {FASES[e.fase].emoji} Fase {e.fase}
-                <span className="block text-base font-semibold">{FASES[e.fase].resumen}</span>
+              <p className="font-titulo text-2xl font-bold">
+                Fase {e.fase}
+                <span className="block font-sans text-base font-semibold tracking-normal [font-stretch:100%]">{FASES[e.fase].resumen}</span>
               </p>
             ) : (
-              <p className="font-titulo text-2xl font-extrabold">{e.enPeriodo ? '🩸 Con período' : '💊 Sin fases'}</p>
+              <p className="font-titulo text-2xl font-bold">{e.enPeriodo ? 'Con período' : 'Sin fases'}</p>
             )}
             <p className="mt-2 text-sm">
               {e.atrasado
@@ -130,19 +139,19 @@ function TabHoy({ alumnoId, registros, perfil, sintomas, recargar }: Datos) {
         )}
         <div className="mt-3 grid gap-2">
           {periodoAbierto ? (
-            <Boton onClick={termino} className="!bg-ciclo text-white hover:!bg-ciclo/90">
-              ✓ Terminó mi período
+            <Boton onClick={termino} className="flex items-center justify-center gap-2 !bg-ciclo !text-superficie hover:!bg-ciclo/90">
+              <Icono n="ok" /> Terminó mi período
             </Boton>
           ) : (
-            <Boton onClick={() => meVino()} className="!bg-ciclo text-white hover:!bg-ciclo/90">
-              🩸 Me vino hoy
+            <Boton onClick={() => meVino()} className="flex items-center justify-center gap-2 !bg-ciclo !text-superficie hover:!bg-ciclo/90">
+              <Icono n="gota" /> Me vino hoy
             </Boton>
           )}
         </div>
         <MensajeError>{error}</MensajeError>
-        <Link to="?tab=ajustes" replace className="mt-3 flex min-h-11 items-center justify-between gap-2 rounded-xl bg-white/70 px-3 text-sm">
+        <Link to="?tab=ajustes" replace className="mt-3 flex min-h-11 items-center justify-between gap-2 rounded-xl bg-superficie px-3 py-2 text-sm">
           <span>
-            👁️ Tu entrenador ve:{' '}
+            Tu entrenador ve:{' '}
             <b>{perfil.pausado ? 'nada (en pausa)' : perfil.compartir === 'nada' ? 'nada' : perfil.compartir === 'fase' ? 'fase y día' : 'fase y síntomas'}</b>
           </span>
           <span className="font-semibold underline">Cambiar</span>
@@ -155,12 +164,13 @@ function TabHoy({ alumnoId, registros, perfil, sintomas, recargar }: Datos) {
           <p>{FASES[e.fase].sugerencia}</p>
         </Tarjeta>
       )}
+      </div>
 
       <Tarjeta>
         <Titulo>¿Cómo te sentís hoy?</Titulo>
         <FormSintomas alumnoId={alumnoId} fecha={hoy} actual={sintomas.find((s) => s.fecha === hoy) ?? null} registros={registros} onListo={recargar} />
       </Tarjeta>
-    </>
+    </div>
   )
 }
 
@@ -221,12 +231,14 @@ function FormSintomas({
   return (
     <div className="flex flex-col gap-3">
       <Opciones
+        className={OPCION_CICLO}
         label="Sangrado"
         valor={flujo ?? ('sin' as Flujo)}
         onChange={(v) => setFlujo(v === ('sin' as Flujo) ? null : v)}
         opciones={[{ valor: 'sin' as Flujo, texto: 'No', color: 'var(--color-ciclo)' }, ...FLUJOS.map((f) => ({ valor: f.valor, texto: `${f.gotas} ${f.texto}`, color: 'var(--color-ciclo)' }))]}
       />
       <Opciones
+        className={OPCION_CICLO}
         label="Cólicos"
         valor={colicos}
         onChange={setColicos}
@@ -243,7 +255,7 @@ function FormSintomas({
                 type="button"
                 aria-pressed={activo}
                 onClick={() => alternar(s.valor)}
-                className={`min-h-11 rounded-full border px-3 text-sm font-semibold ${activo ? 'border-transparent bg-ciclo text-white' : 'border-borde bg-superficie text-tinta'}`}
+                className={`min-h-11 rounded-lg border px-3 text-sm font-semibold ${activo ? 'border-transparent bg-ciclo text-superficie' : 'border-borde bg-superficie text-tinta'}`}
               >
                 <span aria-hidden="true">{s.emoji}</span> {s.texto}
               </button>
@@ -253,11 +265,11 @@ function FormSintomas({
       </fieldset>
       <label className="flex flex-col gap-1 text-sm font-medium">
         Nota (opcional)
-        <input className="min-h-11 rounded-xl border border-borde bg-superficie px-3 text-base" maxLength={300} value={nota} onChange={(e) => setNota(e.target.value)} />
+        <input className="min-h-12 rounded-xl border border-borde bg-superficie px-3 text-base" maxLength={300} value={nota} onChange={(e) => setNota(e.target.value)} />
       </label>
       <MensajeError>{error}</MensajeError>
-      <Boton onClick={guardar} disabled={estado === 'guardando'} className="!bg-ciclo text-white hover:!bg-ciclo/90">
-        {estado === 'guardando' ? 'Guardando…' : estado === 'listo' ? '✓ Guardado' : 'Guardar'}
+      <Boton onClick={guardar} disabled={estado === 'guardando'} className="!bg-ciclo !text-superficie hover:!bg-ciclo/90">
+        {estado === 'guardando' ? 'Guardando…' : estado === 'listo' ? 'Guardado' : 'Guardar'}
       </Boton>
     </div>
   )
@@ -291,16 +303,16 @@ function TabCalendario({ alumnoId, registros, perfil, sintomas, recargar }: Dato
   const vacios = diaSemana(mes)
   return (
     <>
-      <Tarjeta>
+      <Tarjeta className="!p-2.5 md:!p-5">
         <div className="mb-2 flex items-center justify-between">
-          <Boton variante="texto" aria-label="Mes anterior" onClick={() => setMes(sumarMeses(mes, -1))}>
-            ‹
+          <Boton variante="texto" className="grid min-w-11 place-items-center !px-0" aria-label="Mes anterior" onClick={() => setMes(sumarMeses(mes, -1))}>
+            <Icono n="izquierda" />
           </Boton>
-          <h2 className="font-titulo text-lg font-extrabold">
+          <h2 className="font-titulo text-lg font-bold">
             {nombreMes(mes)} {mes.slice(0, 4)}
           </h2>
-          <Boton variante="texto" aria-label="Mes siguiente" onClick={() => setMes(sumarMeses(mes, 1))}>
-            ›
+          <Boton variante="texto" className="grid min-w-11 place-items-center !px-0" aria-label="Mes siguiente" onClick={() => setMes(sumarMeses(mes, 1))}>
+            <Icono n="derecha" />
           </Boton>
         </div>
         <div className="grid grid-cols-7 gap-1 text-center text-xs text-texto-2" aria-hidden="true">
@@ -328,7 +340,7 @@ function TabCalendario({ alumnoId, registros, perfil, sintomas, recargar }: Dato
                 disabled={d.fecha > hoy}
                 onClick={() => setElegido(d.fecha)}
                 aria-label={`${formatoFecha(d.fecha)}${d.real ? ', período' : d.previsto ? ', período previsto' : d.fase ? `, fase ${d.fase}` : ''}${d.sintomas ? ', con síntomas' : ''}`}
-                className={`relative flex aspect-square min-h-11 items-center justify-center rounded-xl text-sm font-semibold ${d.fecha === hoy ? 'ring-2 ring-tinta' : ''} ${elegido === d.fecha ? 'outline outline-2 outline-ciclo' : ''} disabled:cursor-default`}
+                className={`relative flex h-11 items-center md:h-14 justify-center rounded-xl text-sm font-semibold ${d.fecha === hoy ? 'ring-2 ring-tinta' : ''} ${elegido === d.fecha ? 'outline outline-2 outline-ciclo' : ''} disabled:cursor-default`}
                 style={estilo}
               >
                 {Number(d.fecha.slice(8))}
@@ -383,7 +395,7 @@ function TabAprendido({ alumnoId, registros, perfil, sintomas }: Datos) {
   return (
     <>
       <Tarjeta className="border-ciclo/30 bg-ciclo-fondo text-ciclo">
-        <Titulo>💡 Lo que aprendimos de vos</Titulo>
+        <Titulo>Lo que aprendimos de vos</Titulo>
         {textos.length ? (
           <ul className="flex list-disc flex-col gap-2 pl-5">
             {textos.map((t) => (
@@ -405,7 +417,7 @@ function TabAprendido({ alumnoId, registros, perfil, sintomas }: Datos) {
             {(Object.keys(FASES) as (keyof typeof FASES)[]).map((f) => (
               <li key={f} className="border-l-4 pl-3" style={{ borderColor: FASES[f].color }}>
                 <p className="font-semibold">
-                  {FASES[f].emoji} {f.charAt(0).toUpperCase() + f.slice(1)} · {FASES[f].resumen}
+                  {f.charAt(0).toUpperCase() + f.slice(1)} · {FASES[f].resumen}
                 </p>
                 <p className="text-sm text-texto-2">{FASES[f].sugerencia}</p>
               </li>
@@ -433,10 +445,15 @@ function TabAjustes({ alumnoId, registros, perfil, recargar }: Datos) {
   }
 
   return (
-    <>
+    <div className="grid items-start gap-3 md:grid-cols-2 md:gap-4">
       <Tarjeta>
-        <Titulo>🔒 Qué ve tu entrenador</Titulo>
+        <Titulo>
+          <span className="flex items-center gap-2">
+            <Icono n="candado" className="text-ciclo" /> Qué ve tu entrenador
+          </span>
+        </Titulo>
         <Opciones
+          className={OPCION_CICLO}
           label="Compartir"
           valor={perfil.compartir}
           onChange={(v) => privacidad(v, perfil.pausado)}
@@ -467,12 +484,18 @@ function TabAjustes({ alumnoId, registros, perfil, recargar }: Datos) {
       </Tarjeta>
 
       <Tarjeta>
-        <Titulo>🌸 Mi perfil del ciclo</Titulo>
+        <Titulo>
+          <span className="flex items-center gap-2">
+            <Icono n="ciclo" className="text-ciclo" /> Mi perfil del ciclo
+          </span>
+        </Titulo>
         <FormPerfil alumnoId={alumnoId} perfil={perfil} onListo={recargar} />
       </Tarjeta>
 
-      <Registros alumnoId={alumnoId} registros={registros} onCambio={recargar} />
-    </>
+      <div className="md:col-span-2">
+        <Registros alumnoId={alumnoId} registros={registros} onCambio={recargar} />
+      </div>
+    </div>
   )
 }
 
@@ -524,15 +547,16 @@ function FormPerfil({ alumnoId, perfil, onListo }: { alumnoId: string; perfil: P
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1 text-sm font-medium">
           Tu ciclo dura (días)
-          <input type="number" inputMode="numeric" min={18} max={60} placeholder="ej. 28" className="min-h-11 rounded-xl border border-borde bg-superficie px-3 text-base" value={duracion} onChange={(e) => setDuracion(e.target.value)} />
+          <input type="number" inputMode="numeric" min={18} max={60} placeholder="ej. 28" className="min-h-12 rounded-xl border border-borde bg-superficie px-3 text-base" value={duracion} onChange={(e) => setDuracion(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1 text-sm font-medium">
           Tu período dura (días)
-          <input type="number" inputMode="numeric" min={1} max={12} placeholder="ej. 5" className="min-h-11 rounded-xl border border-borde bg-superficie px-3 text-base" value={periodo} onChange={(e) => setPeriodo(e.target.value)} />
+          <input type="number" inputMode="numeric" min={1} max={12} placeholder="ej. 5" className="min-h-12 rounded-xl border border-borde bg-superficie px-3 text-base" value={periodo} onChange={(e) => setPeriodo(e.target.value)} />
         </label>
       </div>
       <p className="-mt-2 text-xs text-texto-2">Si no sabés, dejalo vacío: lo calculamos con tus registros.</p>
       <Opciones
+        className={OPCION_CICLO}
         label="¿Es regular?"
         valor={regular}
         onChange={setRegular}
@@ -560,7 +584,7 @@ function FormPerfil({ alumnoId, perfil, onListo }: { alumnoId: string; perfil: P
                 type="button"
                 aria-pressed={activo}
                 onClick={() => setCondiciones((l) => (activo ? l.filter((x) => x !== c.valor) : [...l, c.valor]))}
-                className={`min-h-11 rounded-full border px-3 text-sm font-semibold ${activo ? 'border-transparent bg-ciclo text-white' : 'border-borde bg-superficie'}`}
+                className={`min-h-11 rounded-lg border px-3 text-sm font-semibold ${activo ? 'border-transparent bg-ciclo text-superficie' : 'border-borde bg-superficie'}`}
               >
                 {c.texto}
               </button>
@@ -578,6 +602,7 @@ function FormPerfil({ alumnoId, perfil, onListo }: { alumnoId: string; perfil: P
       {!perfil && (
         <div className="rounded-xl border border-ciclo/30 bg-superficie p-3">
           <Opciones
+            className={OPCION_CICLO}
             label="¿Qué querés que vea tu entrenador?"
             valor={compartir}
             onChange={setCompartir}
@@ -593,8 +618,8 @@ function FormPerfil({ alumnoId, perfil, onListo }: { alumnoId: string; perfil: P
         </div>
       )}
       <MensajeError>{error}</MensajeError>
-      <Boton onClick={guardar} className="!bg-ciclo text-white hover:!bg-ciclo/90">
-        {guardado ? '✓ Guardado' : perfil ? 'Guardar cambios' : 'Empezar'}
+      <Boton onClick={guardar} className="!bg-ciclo !text-superficie hover:!bg-ciclo/90">
+        {guardado ? 'Guardado' : perfil ? 'Guardar cambios' : 'Empezar'}
       </Boton>
     </div>
   )
@@ -667,7 +692,7 @@ function Registros({ alumnoId, registros, onCambio }: { alumnoId: string; regist
                   <span className="font-semibold">
                     {formatoFecha(r.fecha_inicio)}/{r.fecha_inicio.slice(2, 4)}
                   </span>
-                  {r.fecha_fin ? ` → ${formatoFecha(r.fecha_fin)} (${diasEntre(r.fecha_inicio, r.fecha_fin) + 1} días)` : ''}
+                  {r.fecha_fin ? ` al ${formatoFecha(r.fecha_fin)} (${diasEntre(r.fecha_inicio, r.fecha_fin) + 1} días)` : ''}
                   {registros[i + 1] && <span className="text-texto-2"> · ciclo de {diasEntre(registros[i + 1].fecha_inicio, r.fecha_inicio)} días</span>}
                 </span>
                 <span className="flex gap-1">

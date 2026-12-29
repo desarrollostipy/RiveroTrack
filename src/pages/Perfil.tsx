@@ -6,10 +6,11 @@ import { useMiAlumno } from '../lib/alumno'
 import { mensajeError } from '../lib/consultas'
 import { esPinValido } from '../lib/acceso'
 import { guardarTema, preferenciaTema, type PreferenciaTema } from '../lib/tema'
-import { activarPush, desactivarPush, esIphoneSinInstalar, notificar, pushSoportado, suscripcionActual } from '../lib/push'
+import { activarPush, desactivarPush, esIphoneSinInstalar, notificar, pushActivo, pushSoportado } from '../lib/push'
 import { Pantalla } from '../components/Pantalla'
 import { Firma } from '../components/Firma'
-import { Avatar, Boton, Campo, estadoVigente, GloboEstado, MensajeError, MensajeOk, Opciones, Tarjeta, Titulo } from '../components/ui'
+import { Icono, type NombreIcono } from '../components/Iconos'
+import { Avatar, Boton, Campo, estadoVigente, GloboEstado, MensajeError, MensajeOk, Tarjeta, Titulo } from '../components/ui'
 
 const EMOJIS = ['💪', '🔥', '😄', '😴', '🤕', '😅', '🏃', '🏆', '🎯', '❤️', '🙏', '🌧️']
 
@@ -19,17 +20,23 @@ export default function Perfil() {
   const { perfil, salir } = useSesion()
   if (!perfil) return null
   return (
-    <Pantalla titulo="Mi perfil" volver={perfil.rol === 'entrenador' ? '/alumnos' : '/hoy'}>
-      <Foto />
-      <EstadoAnimo />
-      {perfil.rol === 'alumno' && <AccesosAlumno />}
-      <Notificaciones />
-      <Tema />
-      <CambiarMiPin />
-      <Boton variante="borde" className="mt-2" onClick={salir}>
-        Cerrar sesión
-      </Boton>
-      <Firma className="mt-4" />
+    <Pantalla titulo="Mi perfil" ancho="ancho" volver={perfil.rol === 'entrenador' ? '/alumnos' : '/hoy'}>
+      <div className="grid items-start gap-3 md:grid-cols-2 md:gap-4">
+        <div className="flex min-w-0 flex-col gap-3 md:gap-4">
+          <Foto />
+          <EstadoAnimo />
+        </div>
+        <div className="flex min-w-0 flex-col gap-3 md:gap-4">
+          {perfil.rol === 'alumno' && <AccesosAlumno />}
+          <Notificaciones />
+          <Tema />
+          <CambiarMiPin />
+          <Boton variante="borde" className="flex min-h-12 items-center justify-center gap-2" onClick={salir}>
+            <Icono n="salir" /> Cerrar sesión
+          </Boton>
+          <Firma className="mt-2" />
+        </div>
+      </div>
     </Pantalla>
   )
 }
@@ -37,21 +44,19 @@ export default function Perfil() {
 // Mi salud y mis zapatillas (solo alumnos).
 function AccesosAlumno() {
   const { alumno } = useMiAlumno()
-  const enlaces = [
-    ...(alumno.sexo === 'F' ? [{ a: '/ciclo', icono: '🌸', titulo: 'Mi ciclo', texto: 'Calendario, síntomas y privacidad' }] : []),
-    { a: '/salud', icono: '❤️', titulo: 'Mi salud', texto: 'Bienestar, molestias, pulso y ficha médica' },
-    { a: '/zapatillas', icono: '👟', titulo: 'Mis zapatillas', texto: 'Kilómetros de cada par' },
-    { a: '/pagos', icono: '💳', titulo: 'Mis pagos', texto: 'Cuotas e informar transferencias' },
+  const enlaces: { a: string; icono: NombreIcono; titulo: string; texto: string }[] = [
+    ...(alumno.sexo === 'F' ? [{ a: '/ciclo', icono: 'ciclo' as const, titulo: 'Mi ciclo', texto: 'Calendario, síntomas y privacidad' }] : []),
+    { a: '/salud', icono: 'corazon', titulo: 'Mi salud', texto: 'Bienestar, molestias, pulso y ficha médica' },
+    { a: '/zapatillas', icono: 'zapatilla', titulo: 'Mis zapatillas', texto: 'Kilómetros de cada par' },
+    { a: '/pagos', icono: 'cuentas', titulo: 'Mis pagos', texto: 'Cuotas e informar transferencias' },
   ]
   return (
     <div className="grid grid-cols-2 gap-2">
       {enlaces.map((e) => (
-        <Link key={e.a} to={e.a} className="flex flex-col gap-1 rounded-2xl border border-borde bg-superficie p-3 hover:border-azul">
-          <span className="text-2xl" aria-hidden="true">
-            {e.icono}
-          </span>
+        <Link key={e.a} to={e.a} className="flex min-w-0 flex-col gap-1 rounded-3xl border border-borde bg-superficie p-3 hover:border-azul">
+          <Icono n={e.icono} tam={26} className="text-azul" />
           <span className="font-semibold">{e.titulo}</span>
-          <span className="text-xs text-texto-2">{e.texto}</span>
+          <span className="text-sm text-texto-2">{e.texto}</span>
         </Link>
       ))}
     </div>
@@ -113,7 +118,7 @@ function Foto() {
         <Avatar url={perfil.avatar_url} nombre={perfil.nombre} tam={112} />
       </div>
       <div>
-        <p className="font-titulo text-xl font-extrabold">{perfil.nombre}</p>
+        <p className="font-titulo text-xl font-bold">{perfil.nombre}</p>
         <p className="text-sm text-texto-2">{perfil.rol === 'entrenador' ? 'Entrenador' : 'Alumno'} · CI {perfil.ci}</p>
       </div>
       <input ref={entrada} type="file" accept="image/*" className="hidden" onChange={(e) => elegir(e.target.files?.[0])} />
@@ -184,7 +189,7 @@ function EstadoAnimo() {
           </div>
         </fieldset>
         <Campo id="estado-texto" label="Mensaje" maxLength={80} placeholder="Ej: Lista para el fondo del sábado" value={texto} onChange={(e) => setTexto(e.target.value)} />
-        <Campo id="estado-cancion" label="🎵 Canción (opcional)" maxLength={80} placeholder="Ej: Eye of the Tiger – Survivor" value={cancion} onChange={(e) => setCancion(e.target.value)} />
+        <Campo id="estado-cancion" label="Canción (opcional)" maxLength={80} placeholder="Ej: Eye of the Tiger – Survivor" value={cancion} onChange={(e) => setCancion(e.target.value)} />
         <MensajeError>{error}</MensajeError>
         <MensajeOk>{aviso}</MensajeOk>
         <div className="flex gap-2">
@@ -209,9 +214,10 @@ function Notificaciones() {
   const [aviso, setAviso] = useState('')
   const [trabajando, setTrabajando] = useState(false)
 
+  const perfilId = perfil?.id
   useEffect(() => {
-    suscripcionActual().then((s) => setActivas(Boolean(s)))
-  }, [])
+    if (perfilId) pushActivo(perfilId).then(setActivas, () => setActivas(false))
+  }, [perfilId])
 
   async function activar() {
     setError('')
@@ -232,7 +238,7 @@ function Notificaciones() {
 
   return (
     <Tarjeta>
-      <Titulo>🔔 Notificaciones</Titulo>
+      <Titulo>Notificaciones</Titulo>
       <p className="-mt-1 mb-3 text-sm text-texto-2">
         {perfil?.rol === 'entrenador'
           ? 'Te avisamos cuando un alumno te escribe, registra una sesión o propone una carrera.'
@@ -241,7 +247,7 @@ function Notificaciones() {
       {!pushSoportado() ? (
         <p className="text-sm text-texto-2">Este navegador no permite notificaciones.</p>
       ) : esIphoneSinInstalar() ? (
-        <p className="rounded-xl bg-fondo px-3 py-2 text-sm">
+        <p className="rounded-xl bg-suave px-3 py-2 text-sm">
           En iPhone: tocá <strong>Compartir → Agregar a inicio</strong>, abrí la app desde ese ícono y volvé acá para activarlas.
         </p>
       ) : activas ? (
@@ -259,24 +265,45 @@ function Notificaciones() {
   )
 }
 
+const MODOS: { valor: PreferenciaTema; texto: string; icono: NombreIcono }[] = [
+  { valor: 'claro', texto: 'Día', icono: 'sol' },
+  { valor: 'oscuro', texto: 'Noche', icono: 'luna' },
+  { valor: 'auto', texto: 'Automático', icono: 'ajustes' },
+]
+
 function Tema() {
   const [pref, setPref] = useState<PreferenciaTema>(preferenciaTema())
+  // Si se cambia con el botón de arriba, la opción marcada acompaña.
+  useEffect(() => {
+    const mirar = new MutationObserver(() => setPref(preferenciaTema()))
+    mirar.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => mirar.disconnect()
+  }, [])
   return (
     <Tarjeta>
       <Titulo>Pantalla</Titulo>
-      <Opciones
-        label="Modo"
-        valor={pref}
-        onChange={(v) => {
-          setPref(v)
-          guardarTema(v)
-        }}
-        opciones={[
-          { valor: 'claro', texto: '☀️ Día' },
-          { valor: 'oscuro', texto: '🌙 Noche' },
-          { valor: 'auto', texto: '📱 Automático' },
-        ]}
-      />
+      <fieldset>
+        <legend className="mb-1 text-sm font-medium">Modo</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {MODOS.map((m) => (
+            <button
+              key={m.valor}
+              type="button"
+              aria-pressed={pref === m.valor}
+              onClick={() => {
+                setPref(m.valor)
+                guardarTema(m.valor)
+              }}
+              className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-sm font-semibold ${
+                pref === m.valor ? 'border-azul bg-suave text-azul' : 'border-borde bg-superficie text-tinta hover:border-azul'
+              }`}
+            >
+              <Icono n={m.icono} />
+              {m.texto}
+            </button>
+          ))}
+        </div>
+      </fieldset>
       <p className="mt-2 text-sm text-texto-2">Automático usa el modo de tu celular.</p>
     </Tarjeta>
   )

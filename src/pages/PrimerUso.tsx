@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useSesion } from '../lib/sesion'
 import { gestionarAcceso } from '../lib/api'
 import { esCiValida, esPinValido, limpiarCi } from '../lib/acceso'
-import { Pantalla } from '../components/Pantalla'
+import { MarcoAcceso } from '../components/MarcoAcceso'
 import { Boton, Campo, MensajeError, Tarjeta } from '../components/ui'
 
 // Se usa una sola vez: crea el acceso del entrenador. Después de creado,
@@ -44,16 +44,16 @@ export default function PrimerUso() {
   }
 
   return (
-    <main className="min-h-dvh">
-      <Pantalla titulo="Crear acceso del entrenador" subtitulo="Se hace una sola vez" volver="/">
+    <MarcoAcceso titulo="Crear acceso del entrenador" subtitulo="Se hace una sola vez" lema="Tu equipo empieza acá." volver="/">
         <Tarjeta className="text-sm text-texto-2">
           En <strong>Código de instalación</strong> escribí el mismo valor que guardaste en Netlify como <strong>CODIGO_INSTALACION</strong>.
         </Tarjeta>
-        <form onSubmit={enviar} noValidate className="flex flex-col gap-4">
-          <Campo id="codigo" label="Código de instalación" autoComplete="off" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
-          <Campo id="nombre" label="Nombre del entrenador" autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <form onSubmit={enviar} noValidate className="grid items-start gap-4 md:grid-cols-2 [&>*]:min-w-0">
+          <Campo id="codigo" className="md:col-span-2" label="Código de instalación" autoComplete="off" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+          <Campo id="nombre" className="md:col-span-2" label="Nombre del entrenador" autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)} />
           <Campo
             id="ci"
+            className="md:col-span-2"
             label="Número de CI"
             inputMode="numeric"
             autoComplete="username"
@@ -80,12 +80,13 @@ export default function PrimerUso() {
             value={pin2}
             onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))}
           />
-          <MensajeError>{error}</MensajeError>
-          <Boton type="submit" disabled={enviando}>
+          <div className="empty:hidden md:col-span-2">
+            <MensajeError>{error}</MensajeError>
+          </div>
+          <Boton type="submit" disabled={enviando} className="min-h-12 md:col-span-2">
             {enviando ? 'Creando…' : 'Crear acceso e ingresar'}
           </Boton>
         </form>
-      </Pantalla>
-    </main>
+    </MarcoAcceso>
   )
 }

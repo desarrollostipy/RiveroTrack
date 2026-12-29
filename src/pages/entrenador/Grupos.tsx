@@ -1,3 +1,4 @@
+import { Icono } from '../../components/Iconos'
 import { useEffect, useState } from 'react'
 import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
@@ -51,7 +52,8 @@ export default function Grupos() {
   }
 
   return (
-    <Pantalla titulo="Grupos" subtitulo="El grupo de cada alumno se elige en su ficha (Editar)" volver="/herramientas">
+    <Pantalla ancho="ancho" titulo="Grupos" subtitulo="El grupo de cada alumno se elige en su ficha (Editar)" volver="/herramientas">
+      <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:items-start">
       <Tarjeta className="flex flex-col gap-3">
         <Titulo>Nuevo grupo</Titulo>
         <Campo id="grupo-nombre" label="Nombre" placeholder="Ej: Principiantes · Grupo 21K · Mañana" value={nombre} onChange={(e) => setNombre(e.target.value)} />
@@ -75,10 +77,11 @@ export default function Grupos() {
         <Boton onClick={crear}>Crear grupo</Boton>
       </Tarjeta>
 
-      {grupos.length === 0 && <Vacio>Todavía no hay grupos.</Vacio>}
-      <ul className="flex flex-col gap-2">
+      <div className="flex min-w-0 flex-col gap-2">
+      {grupos.length === 0 && <Vacio>Todavía no hay grupos. Creá el primero con un nombre y un color.</Vacio>}
+      <ul className="grid grid-cols-1 gap-2 xl:grid-cols-2">
         {grupos.map((g) => (
-          <li key={g.id} className="flex items-center justify-between gap-2 rounded-2xl border border-borde bg-superficie p-3">
+          <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-borde bg-superficie p-3">
             <span className="flex items-center gap-2">
               <span className="h-4 w-4 rounded-full" style={{ background: g.color }} aria-hidden="true" />
               <span className="font-semibold">{g.nombre}</span>
@@ -89,12 +92,14 @@ export default function Grupos() {
                 Renombrar
               </Boton>
               <Boton variante="texto" onClick={() => borrar(g)} aria-label={`Borrar ${g.nombre}`}>
-                ✕
+                <Icono n="cerrar" tam={18} />
               </Boton>
             </span>
           </li>
         ))}
       </ul>
+      </div>
+      </div>
     </Pantalla>
   )
 }
@@ -103,7 +108,7 @@ export default function Grupos() {
 export function EtiquetaGrupo({ grupo }: { grupo: Grupo | null }) {
   if (!grupo) return null
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-borde px-2 py-0.5 text-xs font-semibold">
+    <span className="inline-flex items-center gap-1.5 rounded-md bg-suave px-2 py-0.5 text-sm font-semibold text-texto-2">
       <span className="h-2.5 w-2.5 rounded-full" style={{ background: grupo.color }} aria-hidden="true" />
       {grupo.nombre}
     </span>

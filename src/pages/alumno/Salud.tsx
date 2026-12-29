@@ -23,11 +23,11 @@ export default function Salud() {
         valor={tab}
         onChange={setTab}
         opciones={[
-          { valor: 'bienestar', texto: '☀️ Día' },
-          { valor: 'molestias', texto: '🩹 Dolor' },
-          { valor: 'carga', texto: '💆 Carga' },
-          { valor: 'pulso', texto: '❤️ Pulso' },
-          { valor: 'ficha', texto: '🆘 Ficha' },
+          { valor: 'bienestar', texto: 'Día' },
+          { valor: 'molestias', texto: 'Dolor' },
+          { valor: 'carga', texto: 'Carga' },
+          { valor: 'pulso', texto: 'Pulso' },
+          { valor: 'ficha', texto: 'Ficha' },
         ]}
       />
       {tab === 'bienestar' && <HistorialBienestar alumnoId={alumno.id} />}

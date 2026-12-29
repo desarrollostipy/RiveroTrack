@@ -52,11 +52,12 @@ export default function Mensajes() {
   }, [alumnos, ultimos, buscar])
 
   return (
-    <Pantalla titulo="Chat" subtitulo="Mensajes con tus alumnos">
-      <Campo id="buscar-chat" label="Buscar alumno" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+    <Pantalla ancho="ancho" titulo="Chat" subtitulo="Mensajes con tus alumnos">
+      <Campo id="buscar-chat" className="md:max-w-sm" type="search" label="Buscar alumno" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
       {alumnos === null && <Cargando />}
-      {alumnos?.length === 0 && <Vacio>Todavía no hay alumnos.</Vacio>}
-      <ul className="flex flex-col gap-2">
+      {alumnos?.length === 0 && <Vacio>Todavía no hay alumnos. Dalos de alta desde Alumnos.</Vacio>}
+      {!!alumnos?.length && filas.length === 0 && <Vacio>Ningún alumno coincide con lo que buscás.</Vacio>}
+      <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
         {filas.map((a) => {
           const p = a.profile_id ? perfiles[a.profile_id] : null
           const ult = ultimos[a.id]
@@ -64,7 +65,7 @@ export default function Mensajes() {
           const estado = p ? estadoVigente(p) : null
           return (
             <li key={a.id}>
-              <Link to={`/chat/${a.id}`} className="flex min-h-16 items-center gap-3 rounded-2xl border border-borde bg-superficie px-3 py-2 hover:border-azul">
+              <Link to={`/chat/${a.id}`} className="flex h-full min-h-16 items-center gap-3 rounded-2xl border border-borde bg-superficie px-3 py-2 hover:border-azul">
                 <Avatar url={p?.avatar_url} nombre={a.nombre} tam={48} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
@@ -76,7 +77,7 @@ export default function Mensajes() {
                   </span>
                 </span>
                 {noLeidos > 0 && (
-                  <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-mal px-1.5 text-xs font-bold text-sobre-mal">{noLeidos}</span>
+                  <span className="flex h-6 min-w-6 items-center justify-center rounded-md bg-azul px-1.5 text-xs font-bold text-sobre-azul">{noLeidos}</span>
                 )}
               </Link>
             </li>

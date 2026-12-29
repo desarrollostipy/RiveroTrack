@@ -1,3 +1,4 @@
+import { Icono } from '../../components/Iconos'
 import { useCallback, useEffect, useState } from 'react'
 import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
@@ -32,7 +33,7 @@ function Ganadores({ d, filas, terminado }: { d: Desafio; filas: FilaAvance[]; t
     <div className="mt-1 text-sm">
       {ganaron.length > 0 ? (
         <p>
-          <span className="font-semibold text-ok">🏆 {ganaron.length} {ganaron.length === 1 ? 'lo cumplió' : 'lo cumplieron'}:</span> {ganaron.map(nombre).join(', ')}
+          <span className="font-semibold text-ok">{ganaron.length} {ganaron.length === 1 ? 'lo cumplió' : 'lo cumplieron'}:</span> {ganaron.map(nombre).join(', ')}
         </p>
       ) : (
         <p className="text-texto-2">{terminado ? 'Nadie lo cumplió.' : 'Todavía nadie lo cumplió.'}</p>
@@ -113,12 +114,12 @@ export default function Desafios() {
   const porMes = (lista ?? []).reduce<Record<string, Desafio[]>>((acc, d) => ((acc[d.mes] ??= []).push(d), acc), {})
 
   return (
-    <Pantalla titulo="🎖️ Desafíos del mes" subtitulo="Los alumnos ganan una insignia al cumplirlos" volver="/herramientas" derecha={<Boton onClick={() => abrir()}>+ Nuevo</Boton>}>
+    <Pantalla ancho="ancho" titulo="Desafíos del mes" subtitulo="Los alumnos ganan una insignia al cumplirlos" volver="/herramientas" derecha={<Boton className="flex items-center gap-1.5" onClick={() => abrir()}><Icono n="sumar" tam={20} /> Nuevo</Boton>}>
       <Tarjeta>
-        <p className="mb-2 text-sm font-semibold text-texto-2">Ideas rápidas</p>
+        <p className="mb-2 text-sm text-texto-2">Ideas rápidas</p>
         <div className="flex flex-wrap gap-2">
           {SUGERENCIAS.map((s) => (
-            <button key={s.titulo} type="button" onClick={() => abrir(s)} className="rounded-full border border-borde bg-superficie px-3 py-1.5 text-sm font-semibold hover:border-azul">
+            <button key={s.titulo} type="button" onClick={() => abrir(s)} className="min-h-11 rounded-lg border border-borde bg-superficie px-3 text-sm font-semibold hover:border-azul">
               {s.emoji} {s.titulo}
             </button>
           ))}
@@ -135,10 +136,10 @@ export default function Desafios() {
             <h2 className="mb-2 font-titulo text-lg font-bold">
               {nombreMes(m)} {m.slice(0, 4)} {m === mesActual && <span className="text-sm font-normal text-azul">· este mes</span>}
             </h2>
-            <ul className="flex flex-col gap-2">
+            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {ds.map((d) => (
                 <li key={d.id}>
-                  <Tarjeta className="flex items-center gap-3">
+                  <Tarjeta className="flex h-full flex-wrap items-center gap-3">
                     <span className="text-3xl" aria-hidden="true">
                       {d.emoji}
                     </span>

@@ -1,5 +1,5 @@
 import { compararVuelta, textoTiempo } from '../../lib/intervalos'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { supabase } from '../../lib/supabase'
 import { mensajeError } from '../../lib/consultas'
@@ -10,7 +10,8 @@ import { DIAS, diaSemana } from '../../lib/fechas'
 import { formatoDuracion, formatoFecha, formatoKm, formatoPpm, formatoRango, formatoRitmo } from '../../lib/formato'
 import type { Alumno, Evaluacion, Resultado, SesionPlan, SesionReg } from '../../lib/tipos'
 import { Pantalla } from '../../components/Pantalla'
-import { useTipos } from '../../components/Semana'
+import { MarcaEstado, useTipos } from '../../components/Semana'
+import { Icono, type NombreIcono } from '../../components/Iconos'
 import { AreaTexto, Boton, Cargando, EtiquetaTipo, MensajeError, Tarjeta, Titulo } from '../../components/ui'
 import { leerBloques } from '../../lib/pista'
 import { ResumenPista } from '../../components/PistaVueltas'
@@ -34,22 +35,22 @@ function FartlekHecho({ real, plan, ciclos }: { real: Fartlek | null; plan: Fart
   }
   const km = kmFartlek(real)
   return (
-    <div className="mt-1 rounded-xl bg-[#8B5CF6]/10 px-3 py-2 text-xs">
-      <p className="font-semibold">🔀 {textoFartlek({ ...real, rapido_ritmo: null, suave_ritmo: null })}</p>
+    <div className="mt-1 rounded-xl bg-suave px-3 py-2 text-xs">
+      <p className="font-semibold"><Icono n="repetir" tam={15} className="mr-1 inline align-text-bottom" />{textoFartlek({ ...real, rapido_ritmo: null, suave_ritmo: null })}</p>
       <ul>
-        {fila('⚡ Rápidos', real.rapido_ritmo, plan?.rapido_ritmo ?? null)}
-        {fila('🌿 Suaves', real.suave_ritmo, plan?.suave_ritmo ?? null)}
+        {fila('Rápidos', real.rapido_ritmo, plan?.rapido_ritmo ?? null)}
+        {fila('Suaves', real.suave_ritmo, plan?.suave_ritmo ?? null)}
       </ul>
       {km && !ciclos.length ? <p className="text-texto-2">≈ {formatoKm(km)} km según sus ritmos</p> : null}
       {ciclos.length > 0 && (
         <ol className="mt-1 grid gap-0.5 font-mono">
           {ciclos.map((c, i) => (
             <li key={i}>
-              {String(i + 1).padStart(2, ' ')}. ⚡ {textoTiempo(c.c_seg)} <b className={color(c.c_ritmo, plan?.rapido_ritmo)}>{c.c_ritmo ? `@${formatoRitmo(c.c_ritmo)}` : ''}</b>
+              {String(i + 1).padStart(2, ' ')}. rápido {textoTiempo(c.c_seg)} <b className={color(c.c_ritmo, plan?.rapido_ritmo)}>{c.c_ritmo ? `@${formatoRitmo(c.c_ritmo)}` : ''}</b>
               {c.r_seg ? (
                 <>
                   {' '}
-                  · 🌿 {textoTiempo(c.r_seg)} <span className={color(c.r_ritmo, plan?.suave_ritmo)}>{c.r_ritmo ? `@${formatoRitmo(c.r_ritmo)}` : 'caminando/parado'}</span>
+                  · suave {textoTiempo(c.r_seg)} <span className={color(c.r_ritmo, plan?.suave_ritmo)}>{c.r_ritmo ? `@${formatoRitmo(c.r_ritmo)}` : 'caminando/parado'}</span>
                 </>
               ) : null}
             </li>
@@ -85,17 +86,21 @@ export default function EvaluarSesion() {
   const totalTanda = Number(params.get('n')) || 0
   const enSerie = totalTanda > 0
   const siguiente = () => {
-    if (!cola.length) return navigate('/alumnos', { replace: true })
+    if (!cola.length) return navigate('/inicio', { replace: true })
     const [prox, ...resto] = cola
     navigate(`/evaluar/${prox}?n=${totalTanda}&cola=${resto.join(',')}`, { replace: true })
   }
-  const toque = useRef<number | null>(null)
+  const [intento, setIntento] = useState(0)
 
   useEffect(() => {
+    let vigente = true
     setDatos(null)
     setError('')
+    const fallo = () => vigente && setError('No se pudo cargar la sesión. Revisá la conexión.')
     ;(async () => {
-      const { data: s } = await supabase.from('sesiones_planificadas').select('*, planes_semanales(alumno_id)').eq('id', sesionId!).maybeSingle()
+      const { data: s, error: eSesion } = await supabase.from('sesiones_planificadas').select('*, planes_semanales(alumno_id)').eq('id', sesionId!).maybeSingle()
+      if (eSesion) return fallo()
+      if (!vigente) return
       if (!s) return setError('No se encontró la sesión.')
       const alumnoId = (Array.isArray(s.planes_semanales) ? s.planes_semanales[0] : s.planes_semanales).alumno_id as string
       const [r, e, a] = await Promise.all([
@@ -103,6 +108,8 @@ export default function EvaluarSesion() {
         supabase.from('evaluaciones').select('*').eq('sesion_planificada_id', sesionId!).maybeSingle(),
         supabase.from('alumnos').select('*').eq('id', alumnoId).single(),
       ])
+      // Sin esta verificación, un error de red se vería como "No registró".
+      if (r.error || e.error || a.error) return fallo()
       const alumno = a.data as Alumno
       const registro = r.data as SesionReg | null
       let molestia: string | null = null
@@ -117,12 +124,16 @@ export default function EvaluarSesion() {
         molestia = (m.data as { nivel: string } | null)?.nivel ?? null
         if (i) ciclo = faseCompartida((c.data ?? []) as RegistroCiclo[], i, s.fecha)
       }
+      if (!vigente) return
       const evaluacion = e.data as Evaluacion | null
       setDatos({ sesion: { ...(s as SesionPlan), alumno_id: alumnoId }, registro, evaluacion, alumno, molestia, ciclo })
       setResultado(evaluacion?.resultado ?? (registro ? null : 'no_cumplio'))
       setComentario(evaluacion?.comentario ?? '')
-    })()
-  }, [sesionId])
+    })().catch(fallo)
+    return () => {
+      vigente = false
+    }
+  }, [sesionId, intento])
 
   async function guardar() {
     if (!resultado) return setError('Elegí Cumplió, Parcial o No cumplió.')
@@ -138,45 +149,53 @@ export default function EvaluarSesion() {
     else navigate(-1)
   }
 
-  if (!datos) return error ? <MensajeError>{error}</MensajeError> : <Cargando pantalla />
+  if (!datos)
+    return error ? (
+      <Pantalla titulo="Evaluar sesión" volver="/inicio">
+        <MensajeError>{error}</MensajeError>
+        <Boton onClick={() => setIntento((n) => n + 1)}>Reintentar</Boton>
+        {enSerie && (
+          <Boton variante="borde" onClick={siguiente}>
+            Saltar
+          </Boton>
+        )}
+      </Pantalla>
+    ) : (
+      <Cargando pantalla />
+    )
   const { sesion: s, registro: r, alumno, molestia, ciclo } = datos
   const t = tipo(s.tipo)
   const kmPlan = kmPlanificados(s)
 
   return (
-    <div
-      onTouchStart={(e) => (toque.current = e.touches[0].clientX)}
-      onTouchEnd={(e) => {
-        // En serie: deslizar hacia la izquierda pasa a la siguiente sin evaluar esta.
-        if (enSerie && toque.current !== null && toque.current - e.changedTouches[0].clientX > 90) siguiente()
-        toque.current = null
-      }}
-    >
     <Pantalla
+      ancho="ancho"
       titulo="Evaluar sesión"
       subtitulo={`${alumno.nombre} · ${DIAS[diaSemana(s.fecha)]} ${formatoFecha(s.fecha)}`}
-      volver={enSerie ? '/alumnos' : `/alumnos/${alumno.id}`}
+      volver={enSerie ? '/inicio' : `/alumnos/${alumno.id}`}
       derecha={
         enSerie ? (
-          <button type="button" onClick={siguiente} className="flex min-h-11 items-center gap-1 rounded-full border border-borde bg-superficie px-3 text-sm font-semibold">
-            Saltar ›
-          </button>
+          <Boton variante="borde" className="flex items-center gap-1 text-sm" onClick={siguiente}>
+            Saltar <Icono n="derecha" tam={18} />
+          </Boton>
         ) : undefined
       }
     >
       {enSerie && (
         <div className="flex items-center gap-2">
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-borde">
-            <div className="h-full rounded-full bg-volt transition-[width] duration-500" style={{ width: `${(100 * (totalTanda - cola.length)) / totalTanda}%` }} />
+          <div className="h-2 flex-1 bg-borde corte-avance">
+            <div className="h-full bg-azul transition-[width] duration-500 corte-avance" style={{ width: `${(100 * (totalTanda - cola.length)) / totalTanda}%` }} />
           </div>
-          <span className="font-mono text-xs text-texto-2">
+          <span className="font-mono text-sm text-texto-2">
             {totalTanda - cola.length} de {totalTanda}
           </span>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <Tarjeta className="p-3">
-          <p className="mb-1 text-xs font-semibold uppercase text-texto-2">Plan</p>
+      <div className="grid gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start">
+      <div className="flex min-w-0 flex-col gap-3 md:gap-4">
+      <div className="grid grid-cols-2 gap-2 md:gap-3">
+        <Tarjeta className="min-w-0 !p-3 md:!p-4">
+          <p className="mb-1 text-sm text-texto-2">Plan</p>
           <EtiquetaTipo nombre={t.nombre} color={t.color} />
           <p className="mt-1 font-semibold">{s.resumen || t.nombre}</p>
           {kmPlan.km > 0 && (
@@ -187,20 +206,20 @@ export default function EvaluarSesion() {
           )}
           {s.duracion_min && <p className="font-mono text-sm">{s.duracion_min} min</p>}
           {(s.ritmo_min_seg || s.ritmo_max_seg) && <p className="font-mono text-sm">{formatoRango(s.ritmo_min_seg, s.ritmo_max_seg)}/km</p>}
-          {(s.fc_obj_min || s.fc_obj_max) && <p className="font-mono text-sm text-mal">❤ {formatoPpm(s.fc_obj_min, s.fc_obj_max)}</p>}
+          {(s.fc_obj_min || s.fc_obj_max) && <p className="font-mono text-sm text-mal"><Icono n="corazon" tam={15} className="mr-1 inline align-text-bottom" />{formatoPpm(s.fc_obj_min, s.fc_obj_max)}</p>}
           {s.estructura && <p className="mt-1 text-xs text-texto-2">{s.estructura}</p>}
         </Tarjeta>
-        <Tarjeta className="p-3">
-          <p className="mb-1 text-xs font-semibold uppercase text-texto-2">Real</p>
+        <Tarjeta className="min-w-0 !p-3 md:!p-4">
+          <p className="mb-1 text-sm text-texto-2">Real</p>
           {r ? (
             <dl className="font-mono text-sm">
-              <p className="mb-1 text-xs text-texto-2">{r.origen === 'garmin' ? 'Garmin' : 'Carga manual'}</p>
+              <p className="mb-1 text-xs text-texto-2">{r.datos_crudos?.sin_reloj ? 'Corrió sin reloj' : r.origen === 'garmin' ? 'Garmin' : 'Carga manual'}</p>
               {r.datos_crudos?.titulo && <p className="text-xs text-texto-2">“{r.datos_crudos.titulo}”</p>}
-              {r.datos_crudos?.desnivel_m ? <p className="text-xs text-texto-2">↑ {r.datos_crudos.desnivel_m} m de desnivel</p> : null}
+              {r.datos_crudos?.desnivel_m || (s.tipo === 'rodaje' && r.datos_crudos?.desnivel_m === 0) ? <p className="text-xs text-texto-2"><Icono n="montana" tam={15} className="mr-1 inline align-text-bottom" />{r.datos_crudos.desnivel_m} m de desnivel</p> : null}
               {r.distancia_km && <p className="text-base font-semibold">{formatoKm(r.distancia_km)} km</p>}
               {r.reps_hechas != null && s.reps && (
-                <p className={`font-semibold ${r.reps_hechas >= s.reps ? 'text-ok' : 'text-[#9A6B00]'}`}>
-                  🔁 {r.reps_hechas}/{s.reps} repeticiones
+                <p className={`font-semibold ${r.reps_hechas >= s.reps ? 'text-ok' : 'text-parcial-tinta'}`}>
+                  <Icono n="repetir" tam={15} className="mr-1 inline align-text-bottom" />{r.reps_hechas}/{s.reps} repeticiones
                 </p>
               )}
               {r.rep_prom_seg && (
@@ -211,17 +230,20 @@ export default function EvaluarSesion() {
               )}
               {r.duracion_seg && <p>{formatoDuracion(r.duracion_seg)}</p>}
               <ResumenPista bloques={leerBloques(r.pista_bloques)} />
-              {r.recuperacion_km ? <p className="text-xs text-pista">🔁 + {formatoKm(r.recuperacion_km)} km trotados en las recuperaciones</p> : null}
+              {r.recuperacion_km ? <p className="text-xs text-pista"><Icono n="repetir" tam={15} className="mr-1 inline align-text-bottom" />+ {formatoKm(r.recuperacion_km)} km trotados en las recuperaciones</p> : null}
               <FartlekHecho real={leerFartlek(r.fartlek)} plan={leerFartlek(s.fartlek)} ciclos={leerCiclos(r.fartlek)} />
               {(r.calentamiento_km || r.calentamiento_min || r.calentamiento_garmin_url) && (
-                <ParteRegistrada titulo="🔥 Calentamiento" km={r.calentamiento_km} min={r.calentamiento_min} fcp={r.calentamiento_fc_prom} fcm={r.calentamiento_fc_max} link={r.calentamiento_garmin_url} />
+                <ParteRegistrada icono="fuego" titulo="Calentamiento" km={r.calentamiento_km} min={r.calentamiento_min} fcp={r.calentamiento_fc_prom} fcm={r.calentamiento_fc_max} link={r.calentamiento_garmin_url} />
               )}
               {(r.afloje_km || r.afloje_min || r.afloje_garmin_url) && (
-                <ParteRegistrada titulo="🧊 Afloje" km={r.afloje_km} min={r.afloje_min} fcp={r.afloje_fc_prom} fcm={r.afloje_fc_max} link={r.afloje_garmin_url} />
+                <ParteRegistrada icono="pausa" titulo="Afloje" km={r.afloje_km} min={r.afloje_min} fcp={r.afloje_fc_prom} fcm={r.afloje_fc_max} link={r.afloje_garmin_url} />
               )}
               {r.ritmo_prom_seg && (
                 <p className={claseRitmo(compararRitmo(r.ritmo_prom_seg, s.ritmo_min_seg, s.ritmo_max_seg))}>{formatoRitmo(r.ritmo_prom_seg)}/km</p>
               )}
+              {r.datos_crudos?.ritmo_max_seg ? <p className="text-xs text-texto-2"><Icono n="rayo" tam={15} className="mr-1 inline align-text-bottom" />Máx. {formatoRitmo(r.datos_crudos.ritmo_max_seg)}/km</p> : null}
+              {r.calorias ? <p className="text-xs text-texto-2"><Icono n="fuego" tam={15} className="mr-1 inline align-text-bottom" />{r.calorias} kcal</p> : null}
+              {r.datos_crudos?.temperatura_c != null && <p className="text-xs text-texto-2"><Icono n="termometro" tam={15} className="mr-1 inline align-text-bottom" />{String(r.datos_crudos.temperatura_c).replace('.', ',')} °C</p>}
               {(r.fc_prom || r.fc_max) && (
                 <p>
                   FC <span className={claseFc(compararFc(r.fc_prom, s.fc_obj_min, s.fc_obj_max))}>{r.fc_prom ?? '—'}</span> / {r.fc_max ?? '—'}
@@ -243,14 +265,14 @@ export default function EvaluarSesion() {
           href={r.garmin_url}
           target="_blank"
           rel="noreferrer"
-          className="flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-marino bg-superficie px-4 font-semibold text-tinta hover:bg-marino hover:text-white"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-borde bg-superficie px-4 font-semibold hover:border-azul hover:text-azul"
         >
-          Ver la actividad completa en Garmin Connect ↗
+          Ver la actividad completa en Garmin Connect <Icono n="derecha" tam={18} />
         </a>
       )}
 
       {r && r.splits?.length > 0 && (
-        <Tarjeta className="overflow-x-auto p-3">
+        <Tarjeta className="overflow-x-auto">
           <Titulo>Splits</Titulo>
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-texto-2">
@@ -301,13 +323,16 @@ export default function EvaluarSesion() {
         </p>
       )}
 
+      </div>
+
+      <Tarjeta className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-24">
       <fieldset>
-        <legend className="mb-2 font-titulo text-lg font-extrabold">Resultado</legend>
+        <legend className="mb-2 font-titulo text-lg font-bold">Resultado</legend>
         <div className="grid grid-cols-3 gap-2">
           {(
             [
               ['cumplio', 'Cumplió', 'bg-ok text-sobre-ok'],
-              ['parcial', 'Parcial', 'bg-parcial text-[#0B1B3A]'],
+              ['parcial', 'Parcial', 'bg-parcial/25 text-parcial-tinta'],
               ['no_cumplio', 'No cumplió', 'bg-mal text-sobre-mal'],
             ] as const
           ).map(([valor, texto, clase]) => (
@@ -316,8 +341,9 @@ export default function EvaluarSesion() {
               type="button"
               aria-pressed={resultado === valor}
               onClick={() => setResultado(valor)}
-              className={`min-h-14 rounded-xl border-2 font-bold ${resultado === valor ? `${clase} border-marino` : 'border-borde bg-superficie text-tinta'}`}
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border-2 text-[0.93rem] font-bold ${resultado === valor ? `${clase} border-tinta` : 'border-borde bg-superficie text-tinta hover:border-azul'}`}
             >
+              <MarcaEstado estado={valor} />
               {texto}
             </button>
           ))}
@@ -326,11 +352,11 @@ export default function EvaluarSesion() {
       <AreaTexto id="comentario-eval" label="Comentario para el alumno" value={comentario} onChange={(e) => setComentario(e.target.value)} />
       <MensajeError>{error}</MensajeError>
       <Boton onClick={guardar} disabled={guardando}>
-        {guardando ? 'Guardando…' : enSerie && cola.length ? 'Guardar y seguir ›' : 'Guardar evaluación'}
+        {guardando ? 'Guardando…' : enSerie && cola.length ? 'Guardar y seguir' : 'Guardar evaluación'}
       </Boton>
-      {enSerie && <p className="text-center text-xs text-texto-2">Deslizá hacia la izquierda para saltar esta sesión.</p>}
+      </Tarjeta>
+      </div>
     </Pantalla>
-    </div>
   )
 }
 
@@ -340,16 +366,17 @@ const claseRitmo = (c: ReturnType<typeof compararRitmo>) => (c === 'en_rango' ? 
 const claseVuelta = (c: ReturnType<typeof compararVuelta>) => (c === 'en_rango' ? 'font-semibold text-ok' : c ? 'font-semibold text-mal' : '')
 
 /** Calentamiento o afloje registrado: km, minutos, pulso y link a Garmin. */
-function ParteRegistrada({ titulo, km, min, fcp, fcm, link }: { titulo: string; km?: number | null; min?: number | null; fcp?: number | null; fcm?: number | null; link?: string | null }) {
+function ParteRegistrada({ icono, titulo, km, min, fcp, fcm, link }: { icono: NombreIcono; titulo: string; km?: number | null; min?: number | null; fcp?: number | null; fcm?: number | null; link?: string | null }) {
   const pulso = fcp || fcm ? `FC ${[fcp, fcm].filter(Boolean).join(' / ')}${fcp && fcm ? ' (prom / máx)' : fcp ? ' prom' : ' máx'}` : null
   return (
     <p className="text-sm text-texto-2">
+      <Icono n={icono} tam={15} className="mr-1 inline align-text-bottom" />
       {titulo} {[km ? `${formatoKm(km)} km` : null, min ? `${min} min` : null, pulso].filter(Boolean).join(' · ')}
       {link && (
         <>
           {' · '}
           <a href={link} target="_blank" rel="noreferrer" className="font-semibold text-azul underline">
-            Garmin ↗
+            Garmin
           </a>
         </>
       )}

@@ -1,3 +1,4 @@
+import { Icono } from '../../../components/Iconos'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { supabase } from '../../../lib/supabase'
@@ -78,13 +79,15 @@ export function TabSemana({ alumnoId, nombre }: { alumnoId: string; nombre: stri
           · {r.hechas}/{r.plan} sesiones
         </p>
       )}
-      {semana?.nota_semana && <Tarjeta className="text-sm">📌 {semana.nota_semana}</Tarjeta>}
+      {semana?.nota_semana && <Tarjeta className="flex items-start gap-2 text-sm">
+          <Icono n="nota" tam={18} className="mt-0.5 text-texto-2" /> {semana.nota_semana}
+        </Tarjeta>}
       <CompetenciasDeLaSemana lista={competencias} />
       {lunes <= hoy && <EnergiaSemana alumnoId={alumnoId} lunes={lunes} deOtro />}
 
       <Link
         to={`/alumnos/${alumnoId}/plan?semana=${lunes}`}
-        className="flex min-h-11 items-center justify-center rounded-xl bg-azul px-4 font-semibold text-sobre-azul hover:bg-azul-hover"
+        className="boton-accion flex min-h-11 items-center justify-center rounded-xl px-4 font-semibold"
       >
         {semana ? 'Editar plan' : 'Armar plan de esta semana'}
       </Link>
@@ -100,7 +103,7 @@ export function TabSemana({ alumnoId, nombre }: { alumnoId: string; nombre: stri
           hoy={hoy}
           accion={(s) =>
             s.registro && !s.evaluacion ? (
-              <Link to={`/evaluar/${s.id}`} className="flex min-h-11 items-center rounded-xl bg-azul px-4 text-sm font-semibold text-sobre-azul">
+              <Link to={`/evaluar/${s.id}`} className="boton-accion flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold">
                 Evaluar
               </Link>
             ) : s.evaluacion || (s.fecha < hoy && !s.registro) ? (
@@ -123,8 +126,8 @@ export function TabSemana({ alumnoId, nombre }: { alumnoId: string; nombre: stri
           onGuardado={evalSem.recargar}
         />
       )}
-      <Link to={`/resumen-semanal?semana=${lunes}`} className="text-center text-sm font-semibold text-azul">
-        📋 Ver el resumen de todos los alumnos esta semana ›
+      <Link to={`/resumen-semanal?semana=${lunes}`} className="flex min-h-11 items-center justify-center gap-2 text-center text-sm font-semibold text-azul">
+        <Icono n="semana" tam={18} /> Ver el resumen de todos los alumnos esta semana
       </Link>
 
       <NotasPrivadas alumnoId={alumnoId} />
@@ -154,12 +157,16 @@ function NotasPrivadas({ alumnoId }: { alumnoId: string }) {
   }
 
   return (
-    <Tarjeta className="mt-2 border-marino/20 bg-marino/5">
-      <Titulo>🔒 Notas privadas</Titulo>
+    <Tarjeta className="mt-2 !bg-suave">
+      <Titulo>
+        <span className="flex items-center gap-2">
+          <Icono n="candado" tam={20} /> Notas privadas
+        </span>
+      </Titulo>
       <p className="mb-2 text-sm text-texto-2">Solo las ves vos. El alumno no puede leerlas.</p>
       <AreaTexto id="notas-privadas" label="Notas" value={notas} onChange={(e) => (setNotas(e.target.value), setEstado(''))} rows={4} />
       <div className="mt-2 flex items-center gap-3">
-        <Boton variante="oscuro" onClick={guardar}>
+        <Boton variante="borde" onClick={guardar}>
           Guardar notas
         </Boton>
         <MensajeOk>{estado}</MensajeOk>

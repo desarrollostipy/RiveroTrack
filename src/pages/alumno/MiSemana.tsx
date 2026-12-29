@@ -8,14 +8,15 @@ import { DIAS, diaSemana, hoyPY, lunesDe, rangoSemana, sumarDias } from '../../l
 import { formatoKm } from '../../lib/formato'
 import type { SemanaCompleta } from '../../lib/tipos'
 import { Pantalla } from '../../components/Pantalla'
+import { Icono } from '../../components/Iconos'
 import { AgregarCalendario } from '../../components/AgregarCalendario'
 import { BotonCompartir, imagenDeSesion } from '../../components/Compartir'
 import { tarjetaLista } from '../../lib/tarjetas'
 import { kmCorridos, useExtras, type ActividadExtra } from '../../lib/extras'
-import { ChipExtra, FormExtra } from '../../components/ActividadesExtra'
+import { ChipExtra, FormExtra, useAlGuardarExtra } from '../../components/ActividadesExtra'
 import { supabase } from '../../lib/supabase'
 import { ListaDias, useTipos } from '../../components/Semana'
-import { Boton, Cargando, Indicador, SelectorPeriodo, Tarjeta, Vacio } from '../../components/ui'
+import { AvisoReintentar, Boton, Cargando, Indicador, SelectorPeriodo, Tarjeta, Vacio } from '../../components/ui'
 import { CompetenciasDeLaSemana, EnergiaSemana } from '../../components/Energia'
 import { kmDeCompetencias, useCompetenciasHechas } from '../../lib/competenciasSemana'
 import { EvalSemanaAlumno } from '../../components/EvalSemana'
@@ -29,6 +30,13 @@ export default function MiSemana() {
   const { extras, recargarExtras } = useExtras(alumno.id, lunes, sumarDias(lunes, 6))
   const competencias = useCompetenciasHechas(alumno.id, lunes, sumarDias(lunes, 6))
   const [extraEn, setExtraEn] = useState<string | null>(null)
+  const [extrasGuardadas, setExtrasGuardadas] = useState(0)
+  useAlGuardarExtra(() => {
+    recargarExtras()
+    setExtrasGuardadas((n) => n + 1)
+  })
+  const [fallo, setFallo] = useState(false)
+  const [intento, setIntento] = useState(0)
 
   async function borrarExtra(a: ActividadExtra) {
     if (!confirm('¿Borrar esta actividad?')) return
@@ -43,9 +51,11 @@ export default function MiSemana() {
     setSemana(guardada ? (guardada[0] ?? null) : undefined)
     // Si se cambia de semana rápido, una respuesta vieja no pisa la nueva.
     let vigente = true
+    setFallo(false)
     cargarSemanas(consulta)
       .then(([s]) => vigente && setSemana(s ?? null))
-      .catch(() => vigente && setSemana((x) => (x === undefined ? null : x)))
+      // Sin conexión no se dice "no hay plan": se ofrece reintentar.
+      .catch(() => vigente && setFallo(true))
     // Precargar las semanas vecinas para que las flechas respondan al instante.
     for (const d of [-7, 7]) {
       const vecina = { alumnoId: alumno.id, desde: sumarDias(lunes, d), hasta: sumarDias(lunes, d) }
@@ -54,7 +64,7 @@ export default function MiSemana() {
     return () => {
       vigente = false
     }
-  }, [alumno.id, lunes])
+  }, [alumno.id, lunes, intento])
 
   // Las competencias de running y pista con resultado también suman km a la semana.
   const kmComp = kmDeCompetencias(
@@ -66,19 +76,24 @@ export default function MiSemana() {
   const semanaActual = lunesDe(hoy)
 
   return (
-    <Pantalla titulo="Mi semana">
+    <Pantalla titulo="Mi semana" ancho="ancho">
       <SelectorPeriodo
         texto={rangoSemana(lunes)}
         detalle={lunes === semanaActual ? 'Semana actual' : lunes < semanaActual ? 'Semana anterior' : 'Próxima semana'}
         onAnterior={() => setLunes(sumarDias(lunes, -7))}
         onSiguiente={() => setLunes(sumarDias(lunes, 7))}
       />
-      {semana === undefined && <Cargando />}
+      {fallo && (
+        <AvisoReintentar onReintentar={() => setIntento((n) => n + 1)}>
+          {semana === undefined ? 'Sin conexión: no pudimos traer esta semana.' : 'Sin conexión: estás viendo lo último que se cargó.'}
+        </AvisoReintentar>
+      )}
+      {semana === undefined && !fallo && <Cargando />}
       {semana === null && <Vacio>{lunes > semanaActual ? 'Tu entrenador todavía no publicó este plan.' : 'No hay plan publicado para esta semana.'}</Vacio>}
       {semana === null && lunes <= semanaActual && (
         <>
           <CompetenciasDeLaSemana lista={competencias} />
-          <EnergiaSemana alumnoId={alumno.id} lunes={lunes} />
+          <EnergiaSemana key={extrasGuardadas} alumnoId={alumno.id} lunes={lunes} />
           {extras.map((x) => (
             <ChipExtra key={x.id} a={x} onBorrar={() => borrarExtra(x)} />
           ))}
@@ -89,20 +104,28 @@ export default function MiSemana() {
       )}
       {semana && r && (
         <>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 md:gap-4">
             <Indicador valor={`${formatoKm(r.kmReal)} / ${r.estimado ? '≈' : ''}${formatoKm(r.kmPlan)}`} texto="km hechos / planificados" />
             <Indicador valor={`${r.hechas}/${r.plan}`} texto="sesiones hechas" tono="azul" />
           </div>
           <EvalSemanaAlumno alumnoId={alumno.id} lunes={lunes} />
+          {semana.nota_semana && (
+            <Tarjeta className="flex items-start gap-3">
+              <Icono n="nota" className="text-azul" />
+              <p className="min-w-0 flex-1">{semana.nota_semana}</p>
+            </Tarjeta>
+          )}
+          {/* Los días primero; en pantallas anchas el resumen pasa a una columna al costado. */}
+          <div className="grid items-start gap-3 md:gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="flex min-w-0 flex-col gap-3 xl:order-2">
           <CompetenciasDeLaSemana lista={competencias} />
-          {lunes <= semanaActual && <EnergiaSemana alumnoId={alumno.id} lunes={lunes} />}
-          {semana.nota_semana && <Tarjeta>📌 {semana.nota_semana}</Tarjeta>}
+          {lunes <= semanaActual && <EnergiaSemana key={extrasGuardadas} alumnoId={alumno.id} lunes={lunes} />}
           <div className="flex flex-wrap gap-2">
             <AgregarCalendario semana={semana} lunes={lunes} />
             {r.hechas > 0 && (
               <BotonCompartir
                 nombreArchivo={`rivero-semana-${lunes}.png`}
-                etiqueta="📤 Compartir mi semana"
+                etiqueta="Compartir mi semana"
                 generar={(estilo) =>
                   tarjetaLista({
                     estilo,
@@ -130,6 +153,8 @@ export default function MiSemana() {
               />
             )}
           </div>
+          </div>
+          <div className="min-w-0 xl:order-1">
           <ListaDias
             lunes={lunes}
             sesiones={semana.sesiones}
@@ -150,13 +175,18 @@ export default function MiSemana() {
             }
             extra={(s) => (
               <>
-                {s.evaluacion?.comentario ? <p className="rounded-xl bg-fondo px-3 py-2 text-sm">💬 {s.evaluacion.comentario}</p> : null}
+                {s.evaluacion?.comentario ? (
+                  <p className="flex items-start gap-2 rounded-xl bg-fondo px-3 py-2 text-sm">
+                    <Icono n="chat" tam={18} className="text-azul" />
+                    <span className="min-w-0 flex-1">{s.evaluacion.comentario}</span>
+                  </p>
+                ) : null}
                 {s.registro ? (
                   <div>
                     <BotonCompartir
                       variante="texto"
                       nombreArchivo="rivero-entrenamiento.png"
-                      etiqueta="📤 Compartir entrenamiento"
+                      etiqueta="Compartir entrenamiento"
                       generar={(estilo) =>
                         imagenDeSesion({ estilo, registro: { ...s.registro!, rep_m: s.rep_m ?? null }, tipo: tipo(s.tipo).nombre, titulo: s.resumen || tipo(s.tipo).nombre, nombre: alumno.nombre, planKm: s.distancia_km })
                       }
@@ -166,9 +196,11 @@ export default function MiSemana() {
               </>
             )}
           />
+          </div>
+          </div>
         </>
       )}
-      <FormExtra alumnoId={alumno.id} fecha={extraEn ?? hoy} abierta={extraEn !== null} onCerrar={() => setExtraEn(null)} onListo={recargarExtras} />
+      <FormExtra alumnoId={alumno.id} fecha={extraEn ?? hoy} abierta={extraEn !== null} onCerrar={() => setExtraEn(null)} onListo={() => setExtraEn(null)} />
     </Pantalla>
   )
 }

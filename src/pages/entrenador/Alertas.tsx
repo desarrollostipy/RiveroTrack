@@ -1,3 +1,4 @@
+import { Icono } from '../../components/Iconos'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { cargarAlertas, type Alerta, type Carga } from '../../lib/alertas'
@@ -12,19 +13,17 @@ function FilaAlerta({ a }: { a: Alerta }) {
     <li>
       <Link
         to={`/alumnos/${a.alumnoId}?tab=${a.tab}`}
-        className={`flex items-start gap-3 rounded-2xl border-l-4 bg-superficie p-3 hover:bg-fondo ${a.nivel === 'rojo' ? 'border-mal' : 'border-parcial'}`}
+        className="flex h-full items-start gap-3 rounded-2xl border border-borde bg-superficie p-3 hover:border-azul"
       >
-        <span className="text-2xl" aria-hidden="true">
-          {a.icono}
+        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${a.nivel === 'rojo' ? 'bg-mal/12 text-mal' : 'bg-parcial/20 text-parcial-tinta'}`}>
+          <Icono n="alerta" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-texto-2">{a.nombre}</span>
           <span className="block font-semibold">{a.titulo}</span>
           <span className="block text-sm text-texto-2">{a.detalle}</span>
         </span>
-        <span className="self-center text-texto-2" aria-hidden="true">
-          ›
-        </span>
+        <Icono n="derecha" tam={20} className="self-center text-texto-2" />
       </Link>
     </li>
   )
@@ -59,23 +58,23 @@ export default function Alertas() {
     .filter((c) => verCarga === 'todos' || c.semaforo.color === 'rojo' || c.semaforo.color === 'amarillo')
 
   return (
-    <Pantalla titulo="Alertas" subtitulo="Quién necesita atención" volver="/alumnos">
-      <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-2xl bg-mal/10 p-3 text-center">
-          <p className="font-titulo text-3xl font-extrabold text-mal">{rojas.length}</p>
+    <Pantalla ancho="ancho" titulo="Alertas" subtitulo="Quién necesita atención" volver="/inicio">
+      <div className="grid grid-cols-2 gap-2 md:max-w-xl">
+        <div className="rounded-3xl bg-mal/12 p-3 text-center">
+          <p className="font-titulo text-3xl font-bold text-mal">{rojas.length}</p>
           <p className="text-sm font-semibold">Atender hoy</p>
         </div>
-        <div className="rounded-2xl bg-parcial/20 p-3 text-center">
-          <p className="font-titulo text-3xl font-extrabold">{amarillas.length}</p>
+        <div className="rounded-3xl bg-parcial/20 p-3 text-center">
+          <p className="font-titulo text-3xl font-bold">{amarillas.length}</p>
           <p className="text-sm font-semibold">Para mirar</p>
         </div>
       </div>
 
-      {datos.alertas.length === 0 && <Vacio>Todo en orden 🙌 No hay alertas.</Vacio>}
+      {datos.alertas.length === 0 && <Vacio>Todo en orden. No hay alertas.</Vacio>}
       {rojas.length > 0 && (
         <section>
-          <h2 className="mb-2 font-titulo text-lg font-bold">🔴 Atender hoy</h2>
-          <ul className="flex flex-col gap-2">
+          <h2 className="mb-2 font-titulo text-lg font-bold">Atender hoy</h2>
+          <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
             {rojas.map((a, i) => (
               <FilaAlerta key={i} a={a} />
             ))}
@@ -84,8 +83,8 @@ export default function Alertas() {
       )}
       {amarillas.length > 0 && (
         <section>
-          <h2 className="mb-2 font-titulo text-lg font-bold">🟡 Para mirar</h2>
-          <ul className="flex flex-col gap-2">
+          <h2 className="mb-2 font-titulo text-lg font-bold">Para mirar</h2>
+          <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
             {amarillas.map((a, i) => (
               <FilaAlerta key={i} a={a} />
             ))}
@@ -101,13 +100,13 @@ export default function Alertas() {
             </Boton>
           }
         >
-          🚦 Semáforo de carga
+          Semáforo de carga
         </Titulo>
         <p className="-mt-1 mb-3 text-sm text-texto-2">
           Km de la semana pasada contra el promedio de las 4 anteriores. Subir más de 30% de golpe aumenta el riesgo de lesión.
         </p>
         {cargas.length === 0 ? (
-          <Vacio>Nadie con cambios bruscos de carga 👍</Vacio>
+          <Vacio>Nadie con cambios bruscos de carga.</Vacio>
         ) : (
           <ul className="flex flex-col divide-y divide-borde">
             {cargas.map((c) => (

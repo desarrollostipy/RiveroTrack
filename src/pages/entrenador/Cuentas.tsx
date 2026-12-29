@@ -1,3 +1,4 @@
+import { Icono } from '../../components/Iconos'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { supabase } from '../../lib/supabase'
@@ -13,6 +14,7 @@ import { linkWhatsApp, textoRecordatorioCuota } from '../../lib/whatsapp'
 import { Boton, Campo, Cargando, Hoja, Indicador, MensajeError, MensajeOk, Opciones, Vacio } from '../../components/ui'
 
 type Filtro = 'vencidas' | 'pagadas' | 'todos'
+const sinAcentos = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 export default function Cuentas() {
   const hoy = hoyPY()
@@ -24,6 +26,7 @@ export default function Cuentas() {
   const [config, setConfig] = useState(false)
   const [cobrando, setCobrando] = useState<Alumno | null>(null)
   const [aviso, setAviso] = useState('')
+  const [buscar, setBuscar] = useState('')
 
   const cargar = useCallback(async () => {
     const [a, c, p] = await Promise.all([
@@ -58,24 +61,26 @@ export default function Cuentas() {
   const conCuotaMes = filas.filter((f) => f.delMes)
   const pagaronMes = conCuotaMes.filter((f) => f.delMes!.estado === 'pagada')
   const cobradoMes = pagos.filter((p) => p.fecha >= mes).reduce((t, p) => t + p.monto, 0)
-  const visibles = filtro === 'vencidas' ? vencidas : filtro === 'pagadas' ? pagaronMes : filas
+  const enFiltro = filtro === 'vencidas' ? vencidas : filtro === 'pagadas' ? pagaronMes : filas
+  const visibles = enFiltro.filter((f) => sinAcentos(f.a.nombre).includes(sinAcentos(buscar.trim())))
 
   return (
     <Pantalla
+      ancho="ancho"
       titulo="Cuentas"
       subtitulo={`${nombreMes(mes)} ${mes.slice(0, 4)}`}
       derecha={
-        <Boton variante="borde" onClick={() => setConfig(true)}>
-          Configurar cuotas
+        <Boton variante="borde" className="flex items-center gap-2" onClick={() => setConfig(true)}>
+          <Icono n="ajustes" tam={20} /> Configurar cuotas
         </Boton>
       }
     >
       <MensajeOk>{aviso}</MensajeOk>
       <RevisarComprobantes onCambio={cargar} />
-      <Link to="/finanzas" className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-azul font-semibold text-azul">
-        📊 Finanzas y exportar a Excel
+      <Link to="/finanzas" className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-borde bg-superficie px-4 font-semibold hover:border-azul hover:text-azul md:self-start">
+        <Icono n="evolucion" tam={20} /> Finanzas y exportar a Excel
       </Link>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 min-[560px]:grid-cols-2 md:gap-3">
         <Indicador
           tono="mal"
           valor={formatoGs(vencidas.reduce((t, f) => t + f.deuda.total, 0))}
@@ -84,6 +89,7 @@ export default function Cuentas() {
         <Indicador tono="ok" valor={formatoGs(cobradoMes)} texto={`Cobrado este mes · ${pagaronMes.length}/${conCuotaMes.length} pagaron`} />
       </div>
 
+      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
       <Opciones
         label="Mostrar"
         valor={filtro}
@@ -94,10 +100,14 @@ export default function Cuentas() {
           { valor: 'todos', texto: `Todos (${filas.length})` },
         ]}
       />
+        <Campo id="buscar-cuenta" className="md:w-72" label="Buscar alumno" type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+      </div>
 
-      {visibles.length === 0 && <Vacio>{filtro === 'vencidas' ? 'Nadie tiene cuotas vencidas. 🎉' : 'No hay alumnos en esta lista.'}</Vacio>}
+      {visibles.length === 0 && (
+        <Vacio>{enFiltro.length ? 'Ningún alumno coincide con lo que buscás.' : filtro === 'vencidas' ? 'Nadie tiene cuotas vencidas.' : 'No hay alumnos en esta lista.'}</Vacio>
+      )}
 
-      <ul className="flex flex-col gap-2">
+      <ul className={`overflow-hidden rounded-3xl border border-borde bg-superficie ${visibles.length ? '' : 'hidden'}`}>
         {visibles.map(({ a, deuda, delMes, pagoMes, pendientes }) => {
           const estado = deuda.vencidas.length
             ? deuda.texto
@@ -110,27 +120,27 @@ export default function Cuentas() {
                   : 'Sin cuota este mes'
           const monto = deuda.vencidas.length ? deuda.total : (delMes?.monto ?? a.cuota_mensual)
           return (
-            <li key={a.id} className="rounded-2xl border border-borde bg-superficie p-3">
+            <li key={a.id} className="border-t border-borde p-3 first:border-t-0 md:grid md:grid-cols-[minmax(0,1fr)_24rem] md:items-center md:gap-4 md:px-5">
               <div className="flex items-start justify-between gap-2">
-                <Link to={`/alumnos/${a.id}?tab=pagos`} className="min-w-0 hover:underline">
+                <Link to={`/alumnos/${a.id}?tab=pagos`} className="min-w-0 hover:text-azul">
                   <p className="font-semibold">{a.nombre}</p>
                   <p className={`text-sm ${deuda.vencidas.length ? 'text-mal' : pagoMes || delMes?.estado === 'pagada' ? 'text-ok' : 'text-texto-2'}`}>{estado}</p>
                 </Link>
                 <p className={`shrink-0 font-mono font-semibold ${deuda.vencidas.length ? 'text-mal' : ''}`}>{formatoGs(monto)}</p>
               </div>
               {pendientes.length > 0 && (
-                <div className="mt-2 flex gap-2">
+                <div className="mt-2 flex gap-2 md:mt-0">
                   {deuda.vencidas.length > 0 && (
                     <a
                       href={linkWhatsApp(a.telefono, textoRecordatorioCuota(a.nombre, deuda.vencidas))}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-ok bg-superficie font-semibold text-ok"
+                      className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-borde bg-superficie font-semibold text-ok hover:border-ok"
                     >
-                      📲 Recordar
+                      <Icono n="chat" tam={20} /> Recordar
                     </a>
                   )}
-                  <Boton variante={deuda.vencidas.length ? 'primario' : 'borde'} className="flex-1" onClick={() => setCobrando(a)}>
+                  <Boton variante="borde" className="flex-1" onClick={() => setCobrando(a)}>
                     Registrar pago
                   </Boton>
                 </div>

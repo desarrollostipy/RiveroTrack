@@ -21,12 +21,12 @@ export default function Evolucion() {
   }, [])
 
   return (
-    <Pantalla titulo="Evolución">
+    <Pantalla ancho="ancho" titulo="Evolución">
       {alumnos === null && <Cargando />}
-      {alumnos?.length === 0 && <Vacio>Todavía no hay alumnos.</Vacio>}
+      {alumnos?.length === 0 && <Vacio>Todavía no hay alumnos. Dalos de alta desde Alumnos.</Vacio>}
       {alumnos && alumnos.length > 0 && (
         <>
-          <Selector id="evo-alumno" label="Alumno" value={elegido} onChange={(e) => setParams({ alumno: e.target.value }, { replace: true })}>
+          <Selector id="evo-alumno" className="md:max-w-sm" label="Alumno" value={elegido} onChange={(e) => setParams({ alumno: e.target.value }, { replace: true })}>
             {alumnos.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.nombre}

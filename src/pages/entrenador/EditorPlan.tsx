@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { supabase } from '../../lib/supabase'
-import { cargarAlumno, cargarSemanas, esCompeticion, mensajeError, TIPOS_ELEGIBLES } from '../../lib/consultas'
+import { cargarSemanas, esCompeticion, mensajeError, TIPOS_ELEGIBLES } from '../../lib/consultas'
 import { kmPlanificados, textoWhatsApp } from '../../lib/calculos'
 import { DIAS, diasDeSemana, hoyPY, lunesDe, rangoSemana, sumarDias } from '../../lib/fechas'
 import { formatoDuracion, formatoFecha, formatoKm, formatoPpm, formatoRango, formatoRitmo, leerDuracion, leerNumero, leerRitmo } from '../../lib/formato'
@@ -9,18 +9,19 @@ import { esIntervalos, kmReps, REC_TIPOS, ritmoDeVuelta, textoReps, textoTiempo,
 import { estrategiaCarrera } from '../../lib/comunidad'
 import { kmFartlek, leerFartlek, textoFartlek } from '../../lib/fartlek'
 import { aTexto, deTexto, EditorFartlek, FARTLEK_VACIO, type FartlekTexto } from '../../components/Fartlek'
-import type { Alumno, Competencia, Plan, Plantilla, SesionPlan } from '../../lib/tipos'
+import type { Alumno, Competencia, Plan, Plantilla, SemanaCompleta, SesionPlan } from '../../lib/tipos'
 import { notificar } from '../../lib/push'
 import { useCicloAlumna } from '../../lib/ciclo'
 import { ChipFase } from '../../components/ciclo/CicloEntrenador'
 import { usePlantillas } from './Plantillas'
 import { CopiarAOtros } from './CopiarAOtros'
 import { Pantalla } from '../../components/Pantalla'
+import { Icono } from '../../components/Iconos'
 import { useTipos } from '../../components/Semana'
-import { AreaTexto, Boton, Campo, Cargando, EtiquetaTipo, MensajeError, MensajeOk, Opciones, Selector, SelectorPeriodo } from '../../components/ui'
+import { AreaTexto, Boton, Campo, Cargando, EtiquetaTipo, MensajeError, MensajeOk, Opciones, Selector, SelectorPeriodo, SinConexion } from '../../components/ui'
 
 // Sesión en edición: los números como texto, tal como se tipean.
-type Borrador = {
+export type Borrador = {
   clave: string
   id?: string
   fecha: string
@@ -48,7 +49,12 @@ type Borrador = {
   /** La columna fartlek ya existe en la base (vino en la sesión cargada). */
   fartlekCol?: boolean
   registrada?: boolean
+  /** Rodaje cargado antes con más datos (ritmo, pulso, detalle…): se conservan hasta que el entrenador los quite. */
+  conDetalle?: boolean
 }
+
+/** Al copiar o usar una plantilla de rodaje queda solo la distancia, salvo que tenga detalle, fartlek o no tenga km. */
+const conservarDetalle = (b: Pick<Borrador, 'fartlek' | 'estructura' | 'distancia'>) => !!b.fartlek || !!b.estructura.trim() || !b.distancia.trim()
 
 let contador = 0
 const nuevaClave = () => `n${++contador}`
@@ -73,6 +79,7 @@ const aBorrador = (s: SesionPlan, registrada = false): Borrador => ({
   fartlek: leerFartlek(s.fartlek) ? aTexto(leerFartlek(s.fartlek)) : null,
   fartlekCol: s.fartlek !== undefined,
   registrada,
+  conDetalle: s.tipo === 'rodaje',
 })
 
 /** Campos de repeticiones de una sesión o plantilla, para el formulario. */
@@ -97,15 +104,12 @@ const aFila = (b: Borrador, planId: string) => {
   if (fcMin && fcMax && fcMin > fcMax) [fcMin, fcMax] = [fcMax, fcMin]
   const fcValida = (n: number | null) => (n && n >= 60 && n <= 230 ? Math.round(n) : null)
   const descanso = b.tipo === 'descanso'
-  // Rodaje: solo km y un ritmo promedio (sin duración, pulso, detalle ni fartlek).
-  const rodaje = b.tipo === 'rodaje'
-  if (rodaje) {
-    const p = min && max ? Math.round((min + max) / 2) : (min ?? max)
-    min = p
-    max = p
-  }
-  const kmRod = rodaje ? leerNumero(b.distancia) : null
-  const conReps = !descanso && !rodaje && esIntervalos(b.tipo)
+  // Rodaje: el entrenador carga solo la distancia. Los rodajes viejos conservan lo que tenían.
+  const rodaje = b.tipo === 'rodaje' && !b.conDetalle
+  if (rodaje) min = max = null
+  const kmRod = b.tipo === 'rodaje' ? leerNumero(b.distancia) : null
+  const resumenRod = kmRod ? `${formatoKm(kmRod)} km` : null
+  const conReps = !descanso && esIntervalos(b.tipo)
   const reps = conReps ? leerNumero(b.reps) : null
   const repM = conReps ? leerNumero(b.repM) : null
   let repMin = conReps ? leerDuracion(b.repMin) : null
@@ -126,10 +130,8 @@ const aFila = (b: Borrador, planId: string) => {
     turno: b.turno,
     tipo: b.tipo,
     resumen: rodaje
-      ? kmRod
-        ? `${formatoKm(kmRod)} km${min ? ` a ${formatoRitmo(min)}` : ''}`
-        : null
-      : b.resumen.trim() || (r ? `${r.reps}×${r.rep_m}` : fk ? `Fartlek ${fk.total_min}′` : null),
+      ? resumenRod
+      : b.resumen.trim() || resumenRod || (r ? `${r.reps}×${r.rep_m}` : fk ? `Fartlek ${fk.total_min}′` : null),
     distancia_km: descanso ? null : (leerNumero(b.distancia) ?? (r ? kmReps(r.reps, r.rep_m) : fk ? kmFartlek(fk) : null)),
     duracion_min: descanso || rodaje ? null : (leerNumero(b.duracion) ?? fk?.total_min ?? null),
     ritmo_min_seg: descanso ? null : min,
@@ -153,6 +155,237 @@ const aFila = (b: Borrador, planId: string) => {
 // Para cálculos y el texto de WhatsApp.
 const aSesion = (b: Borrador): SesionPlan => ({ ...(aFila(b, '') as Omit<SesionPlan, 'id'>), id: b.id ?? b.clave } as SesionPlan)
 
+// ---------- Guardado ----------
+// Cada semana abierta tiene su propio documento: aunque se cambie de semana,
+// lo que se está guardando sigue siendo de la semana correcta.
+export type Doc = {
+  alumnoId: string
+  lunes: string
+  plan: Plan | null
+  sesiones: Borrador[] | null
+  nota: string
+  borrados: string[]
+  /** Cómo quedó guardada cada sesión (por clave), para escribir solo lo que cambió. */
+  base: Map<string, string>
+  version: number
+  guardada: number
+  /** Sube con cada escritura: descarta recargas que quedaron viejas. */
+  sello: number
+  /** Sesiones que no se pudieron quitar porque el alumno ya las registró. */
+  restauradas: number
+  /** Cambios que quedaron en el celular de un guardado que falló. */
+  oferta: Local | null
+}
+type Local = { nota: string | null; cambios: Borrador[]; borrados: string[] }
+
+export const nuevoDoc = (alumnoId: string, lunes: string): Doc => ({ alumnoId, lunes, plan: null, sesiones: null, nota: '', borrados: [], base: new Map(), version: 0, guardada: 0, sello: 0, restauradas: 0, oferta: null })
+
+const huella = (b: Borrador) => JSON.stringify(aFila({ ...b, id: undefined }, ''))
+
+export function ponerSemana(d: Doc, s: SemanaCompleta | undefined) {
+  const previas = new Map((d.sesiones ?? []).map((b) => [b.id, b]))
+  const base = new Map<string, string>()
+  d.plan = s ?? null
+  d.nota = s?.nota_semana ?? ''
+  d.sesiones = (s?.sesiones ?? []).map((x) => {
+    const nueva = aBorrador(x, !!x.registro)
+    const h = huella(nueva)
+    const antes = previas.get(x.id)
+    base.set(antes?.clave ?? x.id, h)
+    if (!antes) return nueva
+    // Si en la base no cambió, se conserva lo que está en pantalla (puede haber algo a medio escribir).
+    return d.base.get(antes.clave) === h ? { ...antes, registrada: nueva.registrada } : { ...nueva, clave: antes.clave }
+  })
+  d.base = base
+}
+
+/** Vuelve a poner una sesión que no se pudo borrar, sin pisarla con lo nuevo de ese turno. */
+function reponer(sesiones: Borrador[], r: Borrador) {
+  let resto = sesiones.filter((x) => x.id !== r.id)
+  const choque = resto.find((x) => x.fecha === r.fecha && x.turno === r.turno)
+  let detalle = ''
+  if (choque) {
+    const otro = r.turno === 1 ? 2 : 1
+    if (resto.some((x) => x.fecha === r.fecha && x.turno === otro)) {
+      resto = resto.filter((x) => x !== choque)
+      detalle = ' Lo que habías puesto en ese turno se quitó.'
+    } else {
+      resto = resto.map((x) => (x === choque ? { ...x, turno: otro as 1 | 2 } : x))
+      detalle = ` Lo que habías puesto en ese turno quedó como turno ${otro}.`
+    }
+  }
+  return { sesiones: [...resto, r], detalle }
+}
+
+// La base rechaza borrar una sesión registrada (23503; 23001 en Postgres 18).
+const tieneRegistro = (e: { code?: string }) => e.code === '23503' || e.code === '23001'
+
+/** Guarda lo que cambió. Devuelve avisos para el entrenador; si algo falla, tira el error. */
+export async function guardarDoc(d: Doc): Promise<string[]> {
+  const avisos: string[] = []
+  const nota = d.nota.trim()
+  if (!d.plan) {
+    const { data, error } = await supabase
+      .from('planes_semanales')
+      .upsert({ alumno_id: d.alumnoId, semana_inicio: d.lunes, nota_semana: nota || null }, { onConflict: 'alumno_id,semana_inicio' })
+      .select('*')
+      .single()
+    if (error) throw error
+    d.plan = data as Plan
+  } else if ((d.plan.nota_semana ?? '') !== nota) {
+    const { error } = await supabase.from('planes_semanales').update({ nota_semana: nota || null }).eq('id', d.plan.id)
+    if (error) throw error
+    d.plan = { ...d.plan, nota_semana: nota || null }
+  }
+  const planId = d.plan.id
+
+  const bs = [...d.borrados]
+  if (bs.length) {
+    const quitado = (ids: string[]) => (d.borrados = d.borrados.filter((x) => !ids.includes(x)))
+    const { error } = await supabase.from('sesiones_planificadas').delete().in('id', bs)
+    if (!error) quitado(bs)
+    else if (!tieneRegistro(error)) throw error
+    else {
+      // Alguna ya fue registrada por el alumno: se borra de a una y esa se recupera.
+      for (const id of bs) {
+        const { error: e1 } = await supabase.from('sesiones_planificadas').delete().eq('id', id)
+        if (!e1) {
+          quitado([id])
+          continue
+        }
+        if (!tieneRegistro(e1)) throw e1
+        const { data, error: e2 } = await supabase.from('sesiones_planificadas').select('*').eq('id', id).maybeSingle()
+        if (e2) throw e2
+        quitado([id])
+        if (!data) continue
+        const b = aBorrador(data as SesionPlan, true)
+        const r = reponer(d.sesiones!, b)
+        d.sesiones = r.sesiones
+        d.base.set(b.clave, huella(b))
+        d.restauradas++
+        avisos.push(`No se pudo quitar la sesión del ${formatoFecha(b.fecha)}: el alumno ya la registró. Volvió al plan.${r.detalle}`)
+      }
+    }
+  }
+
+  // Las que ya existen se actualizan por id (puede cambiar el turno); las nuevas se insertan.
+  const foto = d.sesiones!.map((b) => ({ clave: b.clave, id: b.id, fila: aFila(b, planId), h: huella(b) }))
+  const guardadas = (xs: typeof foto) => {
+    for (const x of xs) d.base.set(x.clave, x.h)
+    // Si se mandó el fartlek, la columna existe: así después también se puede quitar.
+    const conFartlek = new Set(xs.filter((x) => 'fartlek' in x.fila).map((x) => x.clave))
+    if (conFartlek.size) d.sesiones = d.sesiones!.map((b) => (conFartlek.has(b.clave) ? { ...b, fartlekCol: true } : b))
+  }
+  const cambiadas = foto.filter((x) => x.id && d.base.get(x.clave) !== x.h)
+  if (cambiadas.length) {
+    const { error } = await supabase.from('sesiones_planificadas').upsert(cambiadas.map((x) => x.fila), { onConflict: 'id' })
+    if (error) throw error
+    guardadas(cambiadas)
+  }
+  const nuevas = foto.filter((x) => !x.id)
+  if (nuevas.length) {
+    const { data, error } = await supabase
+      .from('sesiones_planificadas')
+      .upsert(nuevas.map((x) => x.fila), { onConflict: 'plan_id,fecha,turno' })
+      .select('id, fecha, turno')
+    if (error) throw error
+    const ids = new Map((data ?? []).map((r: { id: string; fecha: string; turno: number }) => [`${r.fecha}-${r.turno}`, r.id]))
+    for (const x of nuevas) {
+      const id = ids.get(`${x.fila.fecha}-${x.fila.turno}`)
+      if (!id) continue
+      // Si se quitó mientras se estaba insertando, se borra en el guardado que sigue.
+      if (!d.sesiones!.some((b) => b.clave === x.clave)) d.borrados = [...d.borrados, id]
+      else d.sesiones = d.sesiones!.map((b) => (b.clave === x.clave ? { ...b, id } : b))
+    }
+    guardadas(nuevas)
+  }
+  return avisos
+}
+
+// ---------- Copia en el celular de lo que no se pudo guardar ----------
+const claveLocal = (d: Doc) => `borrador-plan|${d.alumnoId}|${d.lunes}`
+
+export function cambiosLocales(d: Doc): Local {
+  return {
+    nota: d.nota.trim() !== (d.plan?.nota_semana ?? '') ? d.nota : null,
+    cambios: (d.sesiones ?? []).filter((b) => !b.id || d.base.get(b.clave) !== huella(b)),
+    borrados: [...d.borrados],
+  }
+}
+
+const mismaSesion = (a: Borrador, b: Borrador) => (a.id && b.id ? a.id === b.id : a.fecha === b.fecha && a.turno === b.turno)
+
+function unirLocal(viejo: Local, nuevo: Local): Local {
+  return {
+    nota: nuevo.nota ?? viejo.nota,
+    cambios: [...viejo.cambios.filter((v) => !(v.id && nuevo.borrados.includes(v.id)) && !nuevo.cambios.some((n) => mismaSesion(v, n))), ...nuevo.cambios],
+    borrados: [...new Set([...viejo.borrados, ...nuevo.borrados])],
+  }
+}
+
+/** Aplica los cambios guardados en el celular sobre lo que hay ahora en la base. */
+export function aplicarLocal(sesiones: Borrador[], local: Local) {
+  const borrados = local.borrados.filter((id) => sesiones.some((s) => s.id === id))
+  const res = sesiones.filter((s) => !s.id || !borrados.includes(s.id))
+  for (const c of local.cambios) {
+    let i = c.id ? res.findIndex((s) => s.id === c.id) : -1
+    if (i < 0) i = res.findIndex((s) => s.fecha === c.fecha && s.turno === c.turno)
+    if (i < 0) res.push({ ...c, id: undefined, clave: nuevaClave(), registrada: false })
+    else res[i] = { ...c, id: res[i].id, clave: res[i].clave, registrada: res[i].registrada }
+  }
+  return { sesiones: res, borrados }
+}
+
+function leerLocal(d: Doc): Local | null {
+  try {
+    const x = JSON.parse(localStorage.getItem(claveLocal(d)) ?? 'null') as Local | null
+    return x && Array.isArray(x.cambios) && Array.isArray(x.borrados) ? x : null
+  } catch {
+    return null
+  }
+}
+
+function escribirLocal(d: Doc) {
+  let local = cambiosLocales(d)
+  if (d.oferta) local = unirLocal(d.oferta, local)
+  if (local.nota === null && !local.cambios.length && !local.borrados.length) return false
+  try {
+    localStorage.setItem(claveLocal(d), JSON.stringify(local))
+    return true
+  } catch {
+    return false
+  }
+}
+
+function borrarLocal(d: Doc) {
+  try {
+    localStorage.removeItem(claveLocal(d))
+  } catch {
+    /* sin almacenamiento no hay nada que limpiar */
+  }
+}
+
+/** True si recuperar la copia cambiaría algo de lo que ya está en la base. */
+function difiere(d: Doc, local: Local) {
+  const r = aplicarLocal(d.sesiones!, local)
+  const texto = (ss: Borrador[]) => JSON.stringify(ss.map(huella).sort())
+  return r.borrados.length > 0 || (local.nota !== null && local.nota.trim() !== d.nota.trim()) || texto(r.sesiones) !== texto(d.sesiones!)
+}
+
+/** Al duplicar: la carrera de la semana anterior no se arrastra; si hay una ese día, se vincula. */
+function sinCarreraAnterior(b: Borrador, s: SesionPlan, carreras: Competencia[]): Borrador {
+  let n: Borrador = { ...b, competenciaId: b.competenciaId === undefined ? undefined : null }
+  if (s.competencia_id || s.resumen?.startsWith('🏁')) {
+    const notaAuto = /^Objetivo .*modo carrera/.test(n.notas)
+    n = { ...n, resumen: '', distancia: '', ritmoMin: '', ritmoMax: '', estructura: '', notas: notaAuto ? '' : n.notas }
+  }
+  const c = esCompeticion(n.tipo) && b.competenciaId !== undefined ? carreras.find((x) => x.fecha === n.fecha) : undefined
+  return c ? { ...n, ...camposCarrera(n, c) } : n
+}
+
+/** Entrenamiento específico: no quedan objetivos que no se ven en el formulario. */
+const SIN_OBJETIVOS = { duracion: '', ritmoMin: '', ritmoMax: '', fcMin: '', fcMax: '', reps: '', repM: '', repMin: '', repMax: '', recSeg: '', fartlek: null }
+
 export default function EditorPlan() {
   const { id: alumnoId } = useParams()
   const [params] = useSearchParams()
@@ -162,14 +395,19 @@ export default function EditorPlan() {
   const { tipos, tipo } = useTipos()
 
   const [alumno, setAlumno] = useState<Alumno | null>(null)
-  const [plan, setPlan] = useState<Plan | null>(null)
-  const [sesiones, setSesiones] = useState<Borrador[] | null>(null)
-  const [nota, setNota] = useState('')
-  const [borrados, setBorrados] = useState<string[]>([])
+  // Lo que se edita vive en el documento de la semana; pintar() vuelve a dibujar.
+  const doc = useRef<Doc>(nuevoDoc('', ''))
+  const [, setTic] = useState(0)
+  const pintar = useCallback(() => setTic((t) => t + 1), [])
+  const [fallo, setFallo] = useState<'' | 'red' | 'no_existe'>('')
   const [abierto, setAbierto] = useState<string | null>(null)
   const [estadoGuardado, setEstadoGuardado] = useState<'' | 'pendiente' | 'guardando' | 'guardado'>('')
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
+  const [alerta, setAlerta] = useState('')
+  const [publicando, setPublicando] = useState(false)
+  const [resultado, setResultado] = useState<{ ok: boolean; texto: string } | null>(null)
+  const enPublicacion = useRef(false)
   const [copiando, setCopiando] = useState(false)
   // Carreras del alumno (para vincular los días de Competición) y si ya corrió el SQL.
   const [carreras, setCarreras] = useState<Competencia[]>([])
@@ -179,27 +417,107 @@ export default function EditorPlan() {
   // Fase estimada de cada día (solo si la alumna comparte su ciclo).
   const ciclo = useCicloAlumna(alumnoId!, alumno?.sexo === 'F' && !!alumno.comparte_ciclo)
 
+  // ---------- Guardado automático ----------
+  const cola = useRef<Promise<unknown>>(Promise.resolve())
+  const temporizador = useRef<number | undefined>(undefined)
+
+  // Los guardados van de a uno, en orden.
+  const guardarAhora = useCallback(
+    (d: Doc = doc.current): Promise<Plan | null> => {
+      window.clearTimeout(temporizador.current)
+      const tarea = cola.current.then(async () => {
+        if (!d.sesiones) return d.plan
+        const version = d.version
+        d.sello++
+        if (d === doc.current) setEstadoGuardado('guardando')
+        try {
+          const avisos = await guardarDoc(d)
+          d.guardada = version
+          if (d.version === version && !d.oferta) borrarLocal(d)
+          if (d === doc.current) {
+            // Lo escrito mientras se guardaba queda pendiente (su temporizador lo guarda).
+            setEstadoGuardado(d.version === version ? 'guardado' : 'pendiente')
+            setError('')
+            if (avisos.length) setAlerta(avisos.join(' '))
+            pintar()
+          }
+          return d.plan
+        } catch (e) {
+          const copia = escribirLocal(d)
+          if (d === doc.current) {
+            setEstadoGuardado('pendiente')
+            setError(mensajeError(e, 'No se pudo guardar el plan.') + (copia ? ' Quedó una copia en este celular.' : ''))
+            pintar()
+          }
+          return null
+        }
+      })
+      cola.current = tarea
+      return tarea
+    },
+    [pintar],
+  )
+
   // ---------- Carga ----------
-  useEffect(() => {
-    let vigente = true
-    setSesiones(null)
-    setBorrados([])
+  const cargar = useCallback(async () => {
+    const d = nuevoDoc(alumnoId!, lunes)
+    doc.current = d
+    setFallo('')
     setEstadoGuardado('')
     setError('')
     setAviso('')
-    Promise.all([cargarAlumno(alumnoId!), cargarSemanas({ alumnoId: alumnoId!, desde: lunes, hasta: lunes })])
-      .then(([a, [s]]) => {
-        if (!vigente) return
-        setAlumno(a)
-        setPlan(s ?? null)
-        setNota(s?.nota_semana ?? '')
-        setSesiones((s?.sesiones ?? []).map((x) => aBorrador(x, !!x.registro)))
-      })
-      .catch(() => vigente && setError('No se pudo abrir el plan. Revisá la conexión y volvé a entrar.'))
-    return () => {
-      vigente = false
+    setAlerta('')
+    setResultado(null)
+    pintar()
+    try {
+      await cola.current
+      const [a, [s]] = await Promise.all([
+        supabase.from('alumnos').select('*').eq('id', alumnoId!).maybeSingle(),
+        cargarSemanas({ alumnoId: alumnoId!, desde: lunes, hasta: lunes }),
+      ])
+      if (doc.current !== d) return
+      if (a.error) throw a.error
+      if (!a.data) return setFallo('no_existe')
+      setAlumno(a.data as Alumno)
+      ponerSemana(d, s)
+      const local = leerLocal(d)
+      if (local && difiere(d, local)) d.oferta = local
+      else if (local) borrarLocal(d)
+      pintar()
+    } catch {
+      if (doc.current === d) setFallo('red')
     }
-  }, [alumnoId, lunes])
+  }, [alumnoId, lunes, pintar])
+
+  useEffect(() => {
+    cargar()
+    // Al salir de la pantalla o de la semana con cambios sin guardar, se guardan igual.
+    return () => {
+      const d = doc.current
+      if (d.version !== d.guardada) void guardarAhora(d)
+    }
+  }, [cargar, guardarAhora])
+
+  // Al volver a la app: si no hay nada pendiente se trae lo último; si lo hay, se reintenta guardar.
+  useEffect(() => {
+    const alVolver = async () => {
+      const d = doc.current
+      if (document.visibilityState !== 'visible' || !d.sesiones) return
+      if (d.version !== d.guardada) return void guardarAhora(d)
+      await cola.current
+      const { sello, version } = d
+      try {
+        const [s] = await cargarSemanas({ alumnoId: d.alumnoId, desde: d.lunes, hasta: d.lunes })
+        if (doc.current !== d || d.sello !== sello || d.version !== version) return
+        ponerSemana(d, s)
+        pintar()
+      } catch {
+        /* sin conexión: se sigue con lo que ya está en pantalla */
+      }
+    }
+    document.addEventListener('visibilitychange', alVolver)
+    return () => document.removeEventListener('visibilitychange', alVolver)
+  }, [guardarAhora, pintar])
 
   const recargarCarreras = useCallback(async () => {
     const { data } = await supabase.from('competencias').select('*').eq('alumno_id', alumnoId!).neq('estado', 'rechazada').order('fecha')
@@ -220,125 +538,48 @@ export default function EditorPlan() {
       .then(({ error }) => setFartlekListo(!error))
   }, [recargarCarreras])
 
-  // ---------- Guardado automático ----------
-  const estado = useRef({ plan, sesiones, nota, borrados, clave: `${alumnoId}|${lunes}` })
-  estado.current = { plan, sesiones, nota, borrados, clave: `${alumnoId}|${lunes}` }
-  const guardando = useRef<Promise<Plan | null> | null>(null)
-  const temporizador = useRef<number | undefined>(undefined)
-
-  const guardarAhora = useCallback(async (): Promise<Plan | null> => {
-    window.clearTimeout(temporizador.current)
-    // Se copia lo que hay AHORA: si se sale o se cambia de semana mientras espera el
-    // guardado anterior, se guarda esta semana y no la que se está abriendo.
-    const foto = estado.current
-    if (guardando.current) await guardando.current
-    const tarea = (async () => {
-      const misma = estado.current.clave === `${alumnoId}|${lunes}`
-      const { plan: p, sesiones: ss, nota: n, borrados: bs } = misma ? estado.current : foto
-      if (!ss) return p
-      setEstadoGuardado('guardando')
-      try {
-        let actual = p
-        if (!actual) {
-          const { data, error } = await supabase
-            .from('planes_semanales')
-            .upsert({ alumno_id: alumnoId, semana_inicio: lunes, nota_semana: n.trim() || null }, { onConflict: 'alumno_id,semana_inicio' })
-            .select('*')
-            .single()
-          if (error) throw error
-          actual = data as Plan
-          setPlan(actual)
-        } else if ((actual.nota_semana ?? '') !== n.trim()) {
-          const { error } = await supabase.from('planes_semanales').update({ nota_semana: n.trim() || null }).eq('id', actual.id)
-          if (error) throw error
-          actual = { ...actual, nota_semana: n.trim() || null }
-          setPlan(actual)
-        }
-
-        if (bs.length) {
-          const { error } = await supabase.from('sesiones_planificadas').delete().in('id', bs)
-          if (error) throw error
-          setBorrados((prev) => prev.filter((x) => !bs.includes(x)))
-        }
-
-        // Las que ya existen se actualizan por id (puede cambiar el turno);
-        // las nuevas se insertan.
-        const existentes = ss.filter((b) => b.id)
-        const nuevas = ss.filter((b) => !b.id)
-        if (existentes.length) {
-          const { error } = await supabase.from('sesiones_planificadas').upsert(existentes.map((b) => aFila(b, actual!.id)), { onConflict: 'id' })
-          if (error) throw error
-        }
-        if (nuevas.length) {
-          const { data, error } = await supabase
-            .from('sesiones_planificadas')
-            .upsert(nuevas.map((b) => aFila(b, actual!.id)), { onConflict: 'plan_id,fecha,turno' })
-            .select('id, fecha, turno')
-          if (error) throw error
-          const ids = new Map((data ?? []).map((r: { id: string; fecha: string; turno: number }) => [`${r.fecha}-${r.turno}`, r.id]))
-          setSesiones((prev) => prev?.map((b) => (b.id ? b : { ...b, id: ids.get(`${b.fecha}-${b.turno}`) })) ?? prev)
-        }
-        setEstadoGuardado('guardado')
-        setError('')
-        return actual
-      } catch (e) {
-        setEstadoGuardado('pendiente')
-        setError(mensajeError(e, 'No se pudo guardar el plan.'))
-        return null
-      }
-    })()
-    guardando.current = tarea
-    const r = await tarea
-    guardando.current = null
-    return r
-  }, [alumnoId, lunes])
-
-  // Si se sale de la pantalla con cambios sin guardar, se guardan igual.
-  const pendiente = useRef(false)
-  useEffect(() => {
-    if (estadoGuardado === 'guardado') pendiente.current = false
-  }, [estadoGuardado])
-  useEffect(
-    () => () => {
-      if (pendiente.current) void guardarAhora()
-    },
-    [guardarAhora],
-  )
+  const d = doc.current
+  const plan = d.plan
+  const sesiones = d.alumnoId === alumnoId && d.lunes === lunes ? d.sesiones : null
+  const nota = d.nota
 
   const marcarCambio = () => {
-    pendiente.current = true
+    const actual = doc.current
+    actual.version++
     setEstadoGuardado('pendiente')
     setAviso('')
+    setResultado(null)
     window.clearTimeout(temporizador.current)
-    temporizador.current = window.setTimeout(() => guardarAhora(), 1200)
+    temporizador.current = window.setTimeout(() => guardarAhora(actual), 1200)
+    pintar()
+  }
+  const ponerSesiones = (f: (prev: Borrador[]) => Borrador[]) => {
+    doc.current.sesiones = f(doc.current.sesiones!)
+    marcarCambio()
   }
 
   // ---------- Edición ----------
   function cambiar(clave: string, campos: Partial<Borrador>) {
-    setSesiones((prev) => prev!.map((b) => (b.clave === clave ? { ...b, ...campos } : b)))
-    marcarCambio()
+    ponerSesiones((prev) => prev.map((b) => (b.clave === clave ? { ...b, ...campos } : b)))
   }
 
   // Al pasar a Competición, si el alumno tiene una carrera ese mismo día, se vincula sola.
   function conTipo(b: Borrador, codigo: string): Borrador {
-    const n = { ...b, tipo: codigo }
+    const n = { ...b, tipo: codigo, ...(codigo === 'especifico' && b.tipo !== codigo ? SIN_OBJETIVOS : {}) }
     if (!esCompeticion(codigo) || !vinculoListo || b.competenciaId) return n
     const c = carreras.find((x) => x.fecha === b.fecha)
     return c ? { ...n, ...camposCarrera(n, c) } : n
   }
 
   function elegirTipoDia(fecha: string, codigo: string) {
-    setSesiones((prev) => {
-      const existentes = prev!.filter((b) => b.fecha === fecha)
-      if (existentes.length) return prev!.map((b) => (b.fecha === fecha && b.turno === 1 ? conTipo(b, codigo) : b))
-      return [...prev!, conTipo(vacio(fecha, 1, codigo), codigo)]
+    ponerSesiones((prev) => {
+      if (prev.some((b) => b.fecha === fecha)) return prev.map((b) => (b.fecha === fecha && b.turno === 1 ? conTipo(b, codigo) : b))
+      return [...prev, conTipo(vacio(fecha, 1, codigo), codigo)]
     })
-    marcarCambio()
   }
 
   function cambiarTipo(clave: string, codigo: string) {
-    setSesiones((prev) => prev!.map((b) => (b.clave === clave ? conTipo(b, codigo) : b)))
-    marcarCambio()
+    ponerSesiones((prev) => prev.map((b) => (b.clave === clave ? conTipo(b, codigo) : b)))
   }
 
   function elegirCarrera(b: Borrador, c: Competencia | null) {
@@ -359,58 +600,100 @@ export default function EditorPlan() {
   }
 
   function agregarTurno(fecha: string) {
-    setSesiones((prev) => [...prev!, vacio(fecha, 2, 'rodaje')])
-    marcarCambio()
+    ponerSesiones((prev) => [...prev, vacio(fecha, 2, 'rodaje')])
   }
 
   function quitar(b: Borrador) {
     if (b.registrada) return setError('Esta sesión ya fue registrada por el alumno: no se puede quitar.')
-    setSesiones((prev) => {
-      let resto = prev!.filter((x) => x.clave !== b.clave)
+    // El id puede haber llegado de un guardado después de dibujar el botón.
+    const id = doc.current.sesiones!.find((x) => x.clave === b.clave)?.id
+    if (id) doc.current.borrados = [...doc.current.borrados, id]
+    ponerSesiones((prev) => {
+      const resto = prev.filter((x) => x.clave !== b.clave)
       // Si se quita el turno 1 y queda el 2, el 2 pasa a ser el único.
-      if (b.turno === 1) resto = resto.map((x) => (x.fecha === b.fecha && x.turno === 2 && !x.registrada ? { ...x, turno: 1, clave: x.clave } : x))
-      return resto
+      return b.turno === 1 ? resto.map((x) => (x.fecha === b.fecha && x.turno === 2 && !x.registrada ? { ...x, turno: 1 as const } : x)) : resto
     })
-    if (b.id) setBorrados((prev) => [...prev, b.id!])
-    marcarCambio()
   }
 
   async function duplicarAnterior() {
     setError('')
-    const [anterior] = await cargarSemanas({ alumnoId: alumnoId!, desde: sumarDias(lunes, -7), hasta: sumarDias(lunes, -7) })
+    const actual = doc.current
+    let anterior: SemanaCompleta | undefined
+    let susCarreras: Competencia[]
+    try {
+      ;[anterior] = await cargarSemanas({ alumnoId: alumnoId!, desde: sumarDias(lunes, -7), hasta: sumarDias(lunes, -7) })
+      susCarreras = await recargarCarreras()
+    } catch (e) {
+      return setError(mensajeError(e, 'No se pudo leer la semana anterior.'))
+    }
+    if (doc.current !== actual) return
     if (!anterior?.sesiones.length) return setError('La semana anterior no tiene plan para copiar.')
-    if (sesiones!.some((b) => b.registrada)) return setError('Esta semana ya tiene sesiones registradas: no se puede reemplazar.')
-    if (sesiones!.length && !confirm('Se reemplaza lo cargado en esta semana por la semana anterior. ¿Seguir?')) return
-    const copiadas = anterior.sesiones.map((s) => ({ ...aBorrador({ ...s, fecha: sumarDias(s.fecha, 7) }), id: undefined, clave: nuevaClave() }))
-    setBorrados((prev) => [...prev, ...(sesiones!.map((b) => b.id).filter(Boolean) as string[])])
-    setSesiones(copiadas)
-    if (!nota && anterior.nota_semana) setNota(anterior.nota_semana)
-    setEstadoGuardado('pendiente')
+    if (actual.sesiones!.some((b) => b.registrada)) return setError('Esta semana ya tiene sesiones registradas: no se puede reemplazar.')
+    if (actual.sesiones!.length && !confirm('Se reemplaza lo cargado en esta semana por la semana anterior. ¿Seguir?')) return
+    const copiadas = anterior.sesiones.map((s) => {
+      const b = aBorrador({ ...s, fecha: sumarDias(s.fecha, 7) })
+      return sinCarreraAnterior({ ...b, id: undefined, clave: nuevaClave(), conDetalle: b.tipo === 'rodaje' && conservarDetalle(b) }, s, susCarreras)
+    })
+    actual.borrados = [...actual.borrados, ...(actual.sesiones!.map((b) => b.id).filter(Boolean) as string[])]
+    if (!actual.nota.trim() && anterior.nota_semana && !anterior.nota_semana.startsWith('🏁')) actual.nota = anterior.nota_semana
+    ponerSesiones(() => copiadas)
     setAviso('Semana anterior copiada. Revisala y publicala.')
-    // Se guarda después de que React aplique los cambios de arriba.
-    window.setTimeout(async () => {
-      const p = await guardarAhora()
-      if (p) await supabase.from('planes_semanales').update({ copiado_de: anterior.id }).eq('id', p.id)
-    }, 50)
+    const p = await guardarAhora(actual)
+    if (p) await supabase.from('planes_semanales').update({ copiado_de: anterior.id }).eq('id', p.id)
   }
 
   async function publicar(estadoNuevo: 'publicado' | 'borrador') {
-    const p = await guardarAhora()
-    if (!p) return
-    const { data, error } = await supabase
-      .from('planes_semanales')
-      .update({ estado: estadoNuevo, publicado_at: estadoNuevo === 'publicado' ? new Date().toISOString() : p.publicado_at })
-      .eq('id', p.id)
-      .select('*')
-      .single()
-    if (error) return setError(mensajeError(error))
-    setPlan(data as Plan)
-    if (estadoNuevo === 'publicado') notificar({ tipo: 'plan_publicado', alumno_ids: [alumnoId!], semana: lunes })
-    setAviso(estadoNuevo === 'publicado' ? 'Plan publicado: el alumno ya lo ve.' : 'El plan volvió a borrador: el alumno no lo ve.')
+    if (enPublicacion.current) return
+    enPublicacion.current = true
+    setPublicando(true)
+    setResultado(null)
+    const actual = doc.current
+    const informar = (ok: boolean, texto: string) => {
+      if (doc.current === actual) setResultado({ ok, texto })
+    }
+    try {
+      const p = await guardarAhora(actual)
+      if (!p) return informar(false, `No se pudo guardar, así que ${estadoNuevo === 'publicado' ? 'no se publicó' : 'sigue publicado'}. Revisá la conexión y probá de nuevo.`)
+      const { data, error } = await supabase
+        .from('planes_semanales')
+        .update({ estado: estadoNuevo, publicado_at: estadoNuevo === 'publicado' ? new Date().toISOString() : p.publicado_at })
+        .eq('id', p.id)
+        .select('*')
+        .single()
+      if (error) return informar(false, mensajeError(error))
+      actual.plan = data as Plan
+      actual.sello++
+      pintar()
+      if (estadoNuevo === 'publicado') notificar({ tipo: 'plan_publicado', alumno_ids: [actual.alumnoId], semana: actual.lunes })
+      informar(true, estadoNuevo === 'publicado' ? 'Plan publicado: el alumno ya lo ve.' : 'El plan volvió a borrador: el alumno no lo ve.')
+    } finally {
+      enPublicacion.current = false
+      setPublicando(false)
+    }
+  }
+
+  function recuperarCopia() {
+    const actual = doc.current
+    const local = actual.oferta!
+    const r = aplicarLocal(actual.sesiones!, local)
+    actual.borrados = [...new Set([...actual.borrados, ...r.borrados])]
+    if (local.nota !== null) actual.nota = local.nota
+    actual.oferta = null
+    ponerSesiones(() => r.sesiones)
+    setAviso('Cambios recuperados. Se están guardando.')
+  }
+
+  function descartarCopia() {
+    const actual = doc.current
+    actual.oferta = null
+    borrarLocal(actual)
+    if (actual.version !== actual.guardada) escribirLocal(actual)
+    pintar()
   }
 
   function usarPlantilla(clave: string, p: Plantilla) {
     cambiar(clave, {
+      conDetalle: p.tipo === 'rodaje' && (!!leerFartlek(p.fartlek) || !!p.estructura || !p.distancia_km),
       tipo: p.tipo,
       resumen: p.resumen ?? '',
       distancia: p.distancia_km ? String(p.distancia_km).replace('.', ',') : '',
@@ -423,6 +706,7 @@ export default function EditorPlan() {
       notas: p.notas ?? '',
       ...repsABorrador(p),
       fartlek: leerFartlek(p.fartlek) ? aTexto(leerFartlek(p.fartlek)) : null,
+      ...(p.tipo === 'especifico' ? SIN_OBJETIVOS : {}),
     })
     setAviso(`Plantilla "${p.nombre}" aplicada.`)
   }
@@ -433,7 +717,7 @@ export default function EditorPlan() {
     const { id: _id, plan_id: _p, fecha: _f, turno: _t, competencia_id: _c, fartlek, ...datos } = aFila(b, '') as ReturnType<typeof aFila> & { competencia_id?: string | null; fartlek?: unknown }
     const { error } = await supabase.from('plantillas_sesion').insert({ nombre, ...datos, ...(fartlek ? { fartlek } : {}) })
     if (error) return setError(mensajeError(error))
-    setAviso(`Plantilla "${nombre}" guardada. La encontrás en cualquier día con 🧩.`)
+    setAviso(`Plantilla "${nombre}" guardada. La encontrás en cualquier día en "Usar una plantilla".`)
     recargarPlantillas()
   }
 
@@ -449,11 +733,22 @@ export default function EditorPlan() {
   }
 
   async function irASemana(nuevoLunes: string) {
-    if (estadoGuardado === 'pendiente') await guardarAhora()
+    const actual = doc.current
+    const antes = actual.restauradas
+    // Si no se pudo guardar (o algo no se pudo quitar), se queda acá para que se vea.
+    while (actual.version !== actual.guardada) if (!(await guardarAhora(actual))) return
+    if (actual.restauradas !== antes || doc.current !== actual) return
     navigate(`/alumnos/${alumnoId}/plan?semana=${nuevoLunes}`, { replace: true })
   }
 
-  if (!sesiones || !alumno) return <Cargando pantalla />
+  if (fallo === 'red') return <SinConexion onReintentar={cargar} />
+  if (fallo === 'no_existe')
+    return (
+      <Pantalla titulo="Plan" volver="/alumnos">
+        <MensajeError>No se encontró el alumno.</MensajeError>
+      </Pantalla>
+    )
+  if (!sesiones || !alumno || alumno.id !== alumnoId) return <Cargando pantalla />
 
   const totalKm = sesiones.reduce((t, b) => t + kmPlanificados(aSesion(b)).km, 0)
   const estimado = sesiones.some((b) => kmPlanificados(aSesion(b)).estimado)
@@ -468,63 +763,84 @@ export default function EditorPlan() {
   }
 
   return (
-    <div className="pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
-      <Pantalla titulo={`Plan de ${alumno.nombre.split(' ')[0]}`} volver={`/alumnos/${alumnoId}`}>
-        <SelectorPeriodo
-          texto={rangoSemana(lunes)}
-          detalle={
-            plan?.estado === 'publicado' ? (
-              <span className="font-semibold text-ok">Publicado · el alumno ya lo ve</span>
-            ) : (
-              <span className="font-semibold text-parcial-tinta">Borrador · el alumno no lo ve</span>
-            )
-          }
-          onAnterior={() => irASemana(sumarDias(lunes, -7))}
-          onSiguiente={() => irASemana(sumarDias(lunes, 7))}
-        />
-
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2">
-            <Boton variante="borde" onClick={duplicarAnterior}>
-              Duplicar semana anterior
-            </Boton>
-            <Boton variante="borde" onClick={async () => (await guardarAhora(), setCopiando(true))}>
-              👥 Copiar a otros
-            </Boton>
+    <div className={resultado ? 'pb-[calc(9rem+env(safe-area-inset-bottom))]' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'}>
+      <Pantalla ancho="ancho" titulo={`Plan de ${alumno.nombre.split(' ')[0]}`} volver={`/alumnos/${alumnoId}`}>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="lg:w-96 lg:shrink-0">
+            <SelectorPeriodo
+              texto={rangoSemana(lunes)}
+              detalle={
+                plan?.estado === 'publicado' ? (
+                  <span className="font-semibold text-ok">Publicado · el alumno ya lo ve</span>
+                ) : (
+                  <span className="font-semibold text-parcial-tinta">Borrador · el alumno no lo ve</span>
+                )
+              }
+              onAnterior={() => irASemana(sumarDias(lunes, -7))}
+              onSiguiente={() => irASemana(sumarDias(lunes, 7))}
+            />
           </div>
-          <p className="text-right text-sm text-texto-2" role="status">
-            {estadoGuardado === 'guardando' ? 'Guardando…' : estadoGuardado === 'guardado' ? 'Guardado ✓' : estadoGuardado === 'pendiente' ? 'Cambios sin guardar' : ''}
-            <br />
-            <span className="font-mono font-semibold text-tinta">
-              {estimado ? '≈' : ''}
-              {formatoKm(totalKm)} km
-            </span>
-          </p>
+
+          <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Boton variante="borde" onClick={duplicarAnterior}>
+                <Icono n="copiar" tam={18} className="mr-2 inline align-text-bottom" />
+                Duplicar semana anterior
+              </Boton>
+              <Boton variante="borde" onClick={async () => (await guardarAhora(), setCopiando(true))}>
+                <Icono n="alumnos" tam={18} className="mr-2 inline align-text-bottom" />
+                Copiar a otros
+              </Boton>
+            </div>
+            <div className="ml-auto text-right">
+              <p className="font-titulo text-xl font-bold leading-tight">
+                {estimado ? '≈' : ''}
+                {formatoKm(totalKm)} km
+              </p>
+              <p className="flex min-h-5 items-center justify-end gap-1 text-sm text-texto-2" role="status">
+                {estadoGuardado === 'guardado' && <Icono n="ok" tam={15} className="text-ok" />}
+                {estadoGuardado === 'guardando' ? 'Guardando…' : estadoGuardado === 'guardado' ? 'Guardado' : estadoGuardado === 'pendiente' ? 'Cambios sin guardar' : ''}
+              </p>
+            </div>
+          </div>
         </div>
 
         <MensajeError>{error}</MensajeError>
+        <MensajeError>{alerta}</MensajeError>
         <MensajeOk>{aviso}</MensajeOk>
+
+        {d.oferta && (
+          <div role="alert" className="flex flex-col gap-2 rounded-3xl border border-parcial bg-parcial/10 p-3 text-sm">
+            <p className="font-semibold">Hay cambios de esta semana que no se llegaron a guardar.</p>
+            <div className="flex flex-wrap gap-2">
+              <Boton onClick={recuperarCopia}>Recuperar</Boton>
+              <Boton variante="borde" onClick={descartarCopia}>
+                Descartar
+              </Boton>
+            </div>
+          </div>
+        )}
 
         <AreaTexto
           id="nota-semana"
           label="Nota de la semana (la ve el alumno)"
           rows={2}
           value={nota}
-          onChange={(e) => (setNota(e.target.value), marcarCambio())}
+          onChange={(e) => ((doc.current.nota = e.target.value), marcarCambio())}
         />
 
-        <ul className="flex flex-col gap-2">
+        <ul className="grid items-start gap-3 lg:grid-cols-2">
           {diasDeSemana(lunes).map((fecha, i) => {
             const delDia = sesiones.filter((b) => b.fecha === fecha).sort((a, b) => a.turno - b.turno)
             const estaAbierto = abierto === fecha
             const t1 = delDia[0]
             return (
-              <li key={fecha} className={`rounded-2xl border bg-superficie ${fecha === hoy ? 'border-azul' : 'border-borde'}`}>
+              <li key={fecha} className={`min-w-0 rounded-3xl border bg-superficie ${estaAbierto ? 'border-azul' : fecha === hoy ? 'border-azul ring-2 ring-azul/20' : 'border-borde'}`}>
                 <button
                   type="button"
                   aria-expanded={estaAbierto}
                   onClick={() => setAbierto(estaAbierto ? null : fecha)}
-                  className="flex min-h-14 w-full items-center justify-between gap-2 px-3 py-2 text-left"
+                  className="flex min-h-16 w-full items-center justify-between gap-2 rounded-3xl px-3 py-2 text-left md:px-4"
                 >
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold">
@@ -539,29 +855,31 @@ export default function EditorPlan() {
                           <span className="font-mono text-xs text-texto-2">{formatoRango(leerRitmo(b.ritmoMin), leerRitmo(b.ritmoMax))}</span>
                         )}
                         {(b.fcMin || b.fcMax) && (
-                          <span className="font-mono text-xs text-mal">❤ {formatoPpm(leerNumero(b.fcMin), leerNumero(b.fcMax))}</span>
+                          <span className="flex items-center gap-1 font-mono text-xs text-mal">
+                            <Icono n="corazon" tam={13} /> {formatoPpm(leerNumero(b.fcMin), leerNumero(b.fcMax))}
+                          </span>
                         )}
                       </span>
                     ))}
                   </span>
-                  <span aria-hidden="true" className="text-azul">
-                    {estaAbierto ? '▲' : '▼'}
-                  </span>
+                  <Icono n="abajo" tam={20} className={`text-azul ${estaAbierto ? 'rotate-180' : ''}`} />
                 </button>
 
                 {estaAbierto && (
-                  <div className="flex flex-col gap-4 border-t border-borde p-3">
+                  <div className="@container flex flex-col gap-4 border-t border-borde p-3 md:p-4">
                     {delDia.length === 0 && (
                       <Opciones label="Tipo de sesión" valor={null} onChange={(c) => elegirTipoDia(fecha, c)} opciones={opcionesTipo()} />
                     )}
                     {delDia.map((b) => (
                       <div key={b.clave} className="flex flex-col gap-3">
-                        {delDia.length > 1 && <p className="text-sm font-semibold text-azul">{b.turno === 1 ? 'Turno 1 · mañana' : 'Turno 2 · tarde'}</p>}
-                        {b.registrada && <p className="text-sm text-ok">✓ El alumno ya registró esta sesión.</p>}
+                        {delDia.length > 1 && <p className="font-titulo text-[0.93rem] font-bold">{b.turno === 1 ? 'Turno 1 · mañana' : 'Turno 2 · tarde'}</p>}
+                        {b.registrada && <p className="flex items-center gap-1.5 self-start rounded-md bg-ok/12 px-2 py-0.5 text-sm font-semibold text-ok">
+                          <Icono n="ok" tam={16} /> El alumno ya registró esta sesión.
+                        </p>}
                         {plantillas && plantillas.length > 0 && (
                           <Selector
                             id={`plantilla-${b.clave}`}
-                            label="🧩 Usar una plantilla"
+                            label="Usar una plantilla"
                             value=""
                             onChange={(e) => {
                               const p = plantillas.find((x) => x.id === e.target.value)
@@ -597,9 +915,19 @@ export default function EditorPlan() {
                               onChange={(e) => cambiar(b.clave, { resumen: e.target.value })}
                             />
                             {b.tipo === 'especifico' ? (
-                              <p className="rounded-xl bg-azul/10 px-3 py-2 text-sm">
-                                🎯 Entrenamiento específico: el alumno ve <b>"Consultá con tu entrenador"</b>. Si querés, después completá el resumen o el detalle.
-                              </p>
+                              <>
+                                <p className="rounded-xl bg-suave px-3 py-2 text-sm">
+                                  <Icono n="objetivo" tam={18} className="mr-1.5 inline align-text-bottom text-azul" />
+                                  Entrenamiento específico: el alumno ve <b>"Consultá con tu entrenador"</b>. Si querés, después completá el resumen o el detalle.
+                                </p>
+                                <Campo
+                                  id={`km-${b.clave}`}
+                                  label="Distancia (km), opcional"
+                                  inputMode="decimal"
+                                  value={b.distancia}
+                                  onChange={(e) => cambiar(b.clave, { distancia: e.target.value })}
+                                />
+                              </>
                             ) : (
                               <>
                             {esIntervalos(b.tipo) && <BloqueReps b={b} cambiar={(c) => cambiar(b.clave, c)} />}
@@ -614,7 +942,8 @@ export default function EditorPlan() {
                                 </div>
                               ) : fartlekListo ? (
                                 <Boton variante="borde" onClick={() => cambiar(b.clave, { fartlek: { ...FARTLEK_VACIO } })}>
-                                  🔀 Agregar fartlek (cambios de ritmo por tiempo)
+                                  <Icono n="repetir" tam={18} className="mr-2 inline align-text-bottom" />
+                                  Agregar fartlek (cambios de ritmo por tiempo)
                                 </Boton>
                               ) : null)}
                             <div className="grid grid-cols-2 gap-3">
@@ -633,6 +962,7 @@ export default function EditorPlan() {
                                 onChange={(e) => cambiar(b.clave, { duracion: e.target.value.replace(/\D/g, '') })}
                               />
                             </div>
+                            <div className="grid gap-3 @lg:grid-cols-2">
                             <fieldset>
                               <legend className="mb-1 text-sm font-medium">Ritmo objetivo (min/km)</legend>
                               <div className="flex items-center gap-2">
@@ -641,7 +971,7 @@ export default function EditorPlan() {
                                   aria-label="Ritmo desde (más rápido)"
                                   placeholder="5:20"
                                   inputMode="numeric"
-                                  className="min-h-11 w-24 rounded-xl border border-borde px-3 font-mono"
+                                  className="min-h-12 w-24 min-w-0 rounded-xl border-[1.5px] border-borde bg-superficie px-3 font-mono"
                                   value={b.ritmoMin}
                                   onChange={(e) => cambiar(b.clave, { ritmoMin: formatearRitmoTipeo(e.target.value) })}
                                 />
@@ -650,7 +980,7 @@ export default function EditorPlan() {
                                   aria-label="Ritmo hasta (más lento)"
                                   placeholder="5:40"
                                   inputMode="numeric"
-                                  className="min-h-11 w-24 rounded-xl border border-borde px-3 font-mono"
+                                  className="min-h-12 w-24 min-w-0 rounded-xl border-[1.5px] border-borde bg-superficie px-3 font-mono"
                                   value={b.ritmoMax}
                                   onChange={(e) => cambiar(b.clave, { ritmoMax: formatearRitmoTipeo(e.target.value) })}
                                 />
@@ -664,7 +994,7 @@ export default function EditorPlan() {
                                   aria-label="Pulso desde"
                                   placeholder="125"
                                   inputMode="numeric"
-                                  className="min-h-11 w-24 rounded-xl border border-borde px-3 font-mono"
+                                  className="min-h-12 w-24 min-w-0 rounded-xl border-[1.5px] border-borde bg-superficie px-3 font-mono"
                                   value={b.fcMin}
                                   onChange={(e) => cambiar(b.clave, { fcMin: e.target.value.replace(/\D/g, '').slice(0, 3) })}
                                 />
@@ -673,13 +1003,14 @@ export default function EditorPlan() {
                                   aria-label="Pulso hasta"
                                   placeholder="135"
                                   inputMode="numeric"
-                                  className="min-h-11 w-24 rounded-xl border border-borde px-3 font-mono"
+                                  className="min-h-12 w-24 min-w-0 rounded-xl border-[1.5px] border-borde bg-superficie px-3 font-mono"
                                   value={b.fcMax}
                                   onChange={(e) => cambiar(b.clave, { fcMax: e.target.value.replace(/\D/g, '').slice(0, 3) })}
                                 />
                               </div>
                               <p className="mt-1 text-xs text-texto-2">Para un solo valor (ej: rodaje a 130), completá solo uno de los dos.</p>
                             </fieldset>
+                            </div>
                               </>
                             )}
                             <AreaTexto
@@ -698,19 +1029,24 @@ export default function EditorPlan() {
                           value={b.notas}
                           onChange={(e) => cambiar(b.clave, { notas: e.target.value })}
                         />
-                        {b.tipo !== 'descanso' && (
-                          <Boton variante="borde" onClick={() => guardarPlantilla(b)}>
-                            🧩 Guardar como plantilla
+                        <div className="flex flex-wrap gap-2 border-t border-borde pt-3">
+                          {b.tipo !== 'descanso' && (
+                            <Boton variante="borde" className="flex-1" onClick={() => guardarPlantilla(b)}>
+                              <Icono n="piezas" tam={18} className="mr-2 inline align-text-bottom" />
+                              Guardar como plantilla
+                            </Boton>
+                          )}
+                          <Boton variante="peligro" className="flex-1" onClick={() => quitar(b)}>
+                            <Icono n="borrar" tam={18} className="mr-2 inline align-text-bottom" />
+                            {delDia.length > 1 ? `Quitar turno ${b.turno}` : 'Quitar sesión'}
                           </Boton>
-                        )}
-                        <Boton variante="peligro" onClick={() => quitar(b)}>
-                          {delDia.length > 1 ? `Quitar turno ${b.turno}` : 'Quitar sesión'}
-                        </Boton>
+                        </div>
                       </div>
                     ))}
                     {delDia.length === 1 && t1.tipo !== 'descanso' && (
                       <Boton variante="texto" onClick={() => agregarTurno(fecha)}>
-                        + Agregar 2º turno este día
+                        <Icono n="sumar" tam={18} className="mr-1.5 inline align-text-bottom" />
+                        Agregar 2º turno este día
                       </Boton>
                     )}
                   </div>
@@ -731,20 +1067,28 @@ export default function EditorPlan() {
         onListo={(m) => setAviso(m)}
       />
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-borde bg-superficie px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3">
-        <div className="mx-auto flex max-w-xl gap-2">
-          <Boton variante="borde" className="flex-1" onClick={copiarWhatsApp}>
+      <div className="barra-fija fixed inset-x-0 bottom-0 z-20 border-t border-borde bg-superficie pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3">
+        <div className="mx-auto w-full max-w-xl px-4 md:max-w-[86rem] md:px-8">
+        {resultado && (
+          <div className="mb-2">
+            {resultado.ok ? <MensajeOk>{resultado.texto}</MensajeOk> : <MensajeError>{resultado.texto}</MensajeError>}
+          </div>
+        )}
+        <div className="flex gap-2 md:justify-end">
+          <Boton variante="borde" className="flex-1 md:min-w-56 md:flex-none" onClick={copiarWhatsApp}>
+            <Icono n="copiar" tam={18} className="mr-2 hidden align-text-bottom sm:inline" />
             Copiar para WhatsApp
           </Boton>
           {plan?.estado === 'publicado' ? (
-            <Boton variante="oscuro" className="flex-1" onClick={() => publicar('borrador')}>
-              Pasar a borrador
+            <Boton variante="oscuro" className="flex-1 md:min-w-56 md:flex-none" onClick={() => publicar('borrador')} disabled={publicando}>
+              {publicando ? 'Guardando…' : 'Pasar a borrador'}
             </Boton>
           ) : (
-            <Boton className="flex-1" onClick={() => publicar('publicado')}>
-              Publicar plan
+            <Boton className="flex-1 md:min-w-56 md:flex-none" onClick={() => publicar('publicado')} disabled={publicando}>
+              {publicando ? 'Publicando…' : 'Publicar plan'}
             </Boton>
           )}
+        </div>
         </div>
       </div>
     </div>
@@ -797,7 +1141,8 @@ function BloqueCarrera({
   if (!listo)
     return (
       <p className="rounded-2xl border border-dashed border-borde p-3 text-sm text-texto-2">
-        🏁 Para vincular la carrera a este día falta activar la función en Supabase (SQL de tipos y competición).
+        <Icono n="bandera" tam={18} className="mr-1.5 inline align-text-bottom" />
+        Para vincular la carrera a este día falta activar la función en Supabase (SQL de tipos y competición).
       </p>
     )
   const elegida = carreras.find((c) => c.id === b.competenciaId) ?? null
@@ -823,8 +1168,11 @@ function BloqueCarrera({
   }
 
   return (
-    <fieldset className="flex flex-col gap-3 rounded-2xl border-2 border-[#D99A0B]/40 bg-[#D99A0B]/10 p-3">
-      <legend className="px-1 text-sm font-semibold">🏁 Carrera a realizar</legend>
+    <fieldset className="flex flex-col gap-3 rounded-2xl border border-parcial/60 bg-parcial/10 p-3">
+      <legend className="px-1 text-sm font-semibold">
+        <Icono n="bandera" tam={16} className="mr-1.5 inline align-text-bottom" />
+        Carrera a realizar
+      </legend>
       {opciones.length > 0 && (
         <Selector
           id={`carrera-${b.clave}`}
@@ -851,7 +1199,8 @@ function BloqueCarrera({
             {elegida.lugar ? ` · ${elegida.lugar}` : ''}
           </p>
           {elegida.tiempo_objetivo_seg && <p className="text-texto-2">Objetivo: {formatoDuracion(elegida.tiempo_objetivo_seg)}</p>}
-          {elegida.fecha !== b.fecha && <p className="font-semibold text-parcial-tinta">⚠️ Esta carrera es el {formatoFecha(elegida.fecha)}, no este día.</p>}
+          {elegida.fecha !== b.fecha && <p className="font-semibold text-parcial-tinta">
+            <Icono n="alerta" tam={16} className="mr-1.5 inline align-text-bottom" />Esta carrera es el {formatoFecha(elegida.fecha)}, no este día.</p>}
           {elegida.estado === 'propuesta' && <p className="text-texto-2">El alumno la propuso y todavía no la aprobaste (Competencias).</p>}
           <p className="mt-1 text-texto-2">El alumno ve el modo carrera (ritmos, estrategia y clima) desde este día del plan.</p>
         </div>
@@ -876,7 +1225,8 @@ function BloqueCarrera({
         </div>
       ) : (
         <Boton variante="texto" onClick={() => setNueva(true)}>
-          + Cargar una carrera nueva para este día
+          <Icono n="sumar" tam={18} className="mr-1.5 inline align-text-bottom" />
+          Cargar una carrera nueva para este día
         </Boton>
       )}
     </fieldset>
@@ -884,29 +1234,39 @@ function BloqueCarrera({
 }
 
 // "520" → "5:20" mientras se tipea (teclado numérico del celular).
-/** Rodaje: solo kilómetros y un ritmo promedio. */
+/** Rodaje: el entrenador carga solo la distancia. */
 function CamposRodaje({ b, cambiar }: { b: Borrador; cambiar: (c: Partial<Borrador>) => void }) {
-  // Si venía con un rango (de antes), se muestra el promedio.
-  const a = leerRitmo(b.ritmoMin)
-  const z = leerRitmo(b.ritmoMax)
-  const valor = a && z && a !== z ? formatoRitmo(Math.round((a + z) / 2)) : b.ritmoMin || b.ritmoMax
+  // Lo que quedó de antes se muestra y se quita solo si el entrenador lo pide.
+  const viejo = b.conDetalle
+    ? [
+        b.duracion && `${b.duracion} min`,
+        (b.ritmoMin || b.ritmoMax) && `ritmo ${[...new Set([b.ritmoMin, b.ritmoMax].filter(Boolean))].join('–')}`,
+        (b.fcMin || b.fcMax) && `pulso ${[...new Set([b.fcMin, b.fcMax].filter(Boolean))].join('–')}`,
+        b.fartlek && 'fartlek',
+        b.estructura.trim(),
+      ].filter(Boolean)
+    : []
   return (
     <div className="flex flex-col gap-1">
-      <div className="grid grid-cols-2 gap-3">
-        <Campo id={`km-${b.clave}`} label="Kilómetros" placeholder="10" inputMode="decimal" value={b.distancia} onChange={(e) => cambiar({ distancia: e.target.value })} />
-        <Campo
-          id={`ritmo-${b.clave}`}
-          label="Ritmo promedio (min/km)"
-          placeholder="5:45"
-          inputMode="numeric"
-          value={valor}
-          onChange={(e) => {
-            const v = formatearRitmoTipeo(e.target.value)
-            cambiar({ ritmoMin: v, ritmoMax: v })
-          }}
-        />
-      </div>
-      <p className="text-xs text-texto-2">El alumno va a cargar solo los km y su ritmo promedio.</p>
+      <Campo
+        id={`km-${b.clave}`}
+        label="Distancia (km)"
+        placeholder="10"
+        inputMode="decimal"
+        value={b.distancia}
+        onChange={(e) => cambiar({ distancia: e.target.value, resumen: leerNumero(e.target.value) ? `${e.target.value.trim()} km` : '' })}
+      />
+      <p className="text-xs text-texto-2">Solo la distancia. El alumno carga el resto al terminar, con Garmin o a mano.</p>
+      {viejo.length > 0 && (
+        <div className="mt-1 flex items-center justify-between gap-2 rounded-xl bg-fondo px-3 py-1 text-sm">
+          <span>De antes: {viejo.join(' · ')}</span>
+          {b.distancia.trim() && (
+            <Boton variante="texto" className="shrink-0" onClick={() => cambiar({ conDetalle: false })}>
+              Dejar solo km
+            </Boton>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -926,8 +1286,11 @@ function BloqueReps({ b, cambiar }: { b: Borrador; cambiar: (c: Partial<Borrador
   const vMin = leerDuracion(b.repMin)
   const vMax = leerDuracion(b.repMax)
   return (
-    <fieldset className="flex flex-col gap-3 rounded-2xl border-2 border-azul/30 bg-azul/5 p-3">
-      <legend className="px-1 text-sm font-semibold">🔁 Repeticiones</legend>
+    <fieldset className="flex flex-col gap-3 rounded-2xl border border-borde bg-fondo p-3">
+      <legend className="px-1 text-sm font-semibold">
+        <Icono n="repetir" tam={16} className="mr-1.5 inline align-text-bottom" />
+        Repeticiones
+      </legend>
       <div className="grid grid-cols-2 gap-3">
         <Campo id={`reps-${b.clave}`} label="Cantidad" placeholder="15" inputMode="numeric" value={b.reps} onChange={(e) => cambiar({ reps: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
         <Campo id={`repm-${b.clave}`} label="Distancia c/u (metros)" placeholder="400" inputMode="numeric" value={b.repM} onChange={(e) => cambiar({ repM: e.target.value.replace(/\D/g, '').slice(0, 5) })} />
@@ -938,7 +1301,8 @@ function BloqueReps({ b, cambiar }: { b: Borrador; cambiar: (c: Partial<Borrador
             key={m}
             type="button"
             onClick={() => cambiar({ repM: String(m) })}
-            className={`rounded-full border px-3 py-1 text-xs font-semibold ${b.repM === String(m) ? 'border-azul bg-azul text-sobre-azul' : 'border-borde bg-superficie'}`}
+            aria-pressed={b.repM === String(m)}
+            className={`min-h-11 rounded-lg border px-3 text-sm font-semibold ${b.repM === String(m) ? 'border-azul bg-suave text-azul' : 'border-borde bg-superficie hover:border-azul'}`}
           >
             {m >= 1000 ? `${m / 1000} km` : `${m} m`}
           </button>
@@ -948,15 +1312,15 @@ function BloqueReps({ b, cambiar }: { b: Borrador; cambiar: (c: Partial<Borrador
         <legend className="mb-1 text-sm font-medium">Tiempo por repetición</legend>
         <div className="flex items-center gap-2">
           <span className="text-sm">de</span>
-          <input aria-label="Vuelta desde (más rápida)" placeholder="1:44" inputMode="numeric" className="min-h-11 w-24 rounded-xl border border-borde px-3 font-mono" value={b.repMin} onChange={(e) => cambiar({ repMin: formatearRitmoTipeo(e.target.value) })} />
+          <input aria-label="Vuelta desde (más rápida)" placeholder="1:44" inputMode="numeric" className="min-h-12 w-24 min-w-0 rounded-xl border-[1.5px] border-borde bg-superficie px-3 font-mono" value={b.repMin} onChange={(e) => cambiar({ repMin: formatearRitmoTipeo(e.target.value) })} />
           <span className="text-sm">a</span>
-          <input aria-label="Vuelta hasta (más lenta)" placeholder="1:48" inputMode="numeric" className="min-h-11 w-24 rounded-xl border border-borde px-3 font-mono" value={b.repMax} onChange={(e) => cambiar({ repMax: formatearRitmoTipeo(e.target.value) })} />
+          <input aria-label="Vuelta hasta (más lenta)" placeholder="1:48" inputMode="numeric" className="min-h-12 w-24 min-w-0 rounded-xl border-[1.5px] border-borde bg-superficie px-3 font-mono" value={b.repMax} onChange={(e) => cambiar({ repMax: formatearRitmoTipeo(e.target.value) })} />
         </div>
       </fieldset>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col text-sm font-medium">
           Recuperación
-          <input aria-label="Tiempo de recuperación" placeholder="1:30" inputMode="numeric" className="min-h-11 w-24 rounded-xl border border-borde px-3 font-mono" value={b.recSeg} onChange={(e) => cambiar({ recSeg: formatearRitmoTipeo(e.target.value) })} />
+          <input aria-label="Tiempo de recuperación" placeholder="1:30" inputMode="numeric" className="min-h-12 w-24 min-w-0 rounded-xl border-[1.5px] border-borde bg-superficie px-3 font-mono" value={b.recSeg} onChange={(e) => cambiar({ recSeg: formatearRitmoTipeo(e.target.value) })} />
         </label>
         <div className="flex flex-wrap gap-1.5">
           {REC_TIPOS.map((r) => (
@@ -965,7 +1329,7 @@ function BloqueReps({ b, cambiar }: { b: Borrador; cambiar: (c: Partial<Borrador
               type="button"
               aria-pressed={b.recTipo === r.valor}
               onClick={() => cambiar({ recTipo: r.valor })}
-              className={`min-h-11 rounded-xl border px-3 text-sm font-semibold ${b.recTipo === r.valor ? 'border-azul bg-azul text-sobre-azul' : 'border-borde bg-superficie'}`}
+              className={`min-h-11 rounded-lg border px-3 text-sm font-semibold ${b.recTipo === r.valor ? 'border-azul bg-suave text-azul' : 'border-borde bg-superficie hover:border-azul'}`}
             >
               {r.texto}
             </button>

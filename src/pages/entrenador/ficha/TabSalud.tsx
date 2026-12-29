@@ -12,7 +12,7 @@ import { CargaAcumulada } from '../../../components/salud/Descargas'
 export function TabSalud({ alumno, onCambio }: { alumno: Alumno; onCambio: () => void }) {
   const h = useHistorial(alumno.id)
   return (
-    <div className="flex flex-col gap-3">
+    <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 xl:items-start">
       <CargaAcumulada alumnoId={alumno.id} nombre={alumno.nombre} modo="entrenador" onCambio={onCambio} />
       <HistorialBienestar alumnoId={alumno.id} />
       <Molestias alumnoId={alumno.id} />

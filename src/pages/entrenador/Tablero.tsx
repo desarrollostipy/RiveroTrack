@@ -1,3 +1,4 @@
+import { Icono } from '../../components/Iconos'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { supabase } from '../../lib/supabase'
@@ -14,15 +15,17 @@ import type { Alumno, Cuota, SemanaCompleta } from '../../lib/tipos'
 import type { Perfil } from '../../lib/sesion'
 import { Pantalla } from '../../components/Pantalla'
 import { ChipFase } from '../../components/ciclo/CicloEntrenador'
-import { Avatar, Cargando, Indicador, MensajeError, Pestanas, Tarjeta, Titulo } from '../../components/ui'
+import { Avatar, Campo, Cargando, Indicador, MensajeError, Pestanas, Tarjeta, Titulo } from '../../components/ui'
 
 type EstadoHoy = 'hecho' | 'pendiente' | 'descanso' | 'sin_plan'
-const ESTADO: Record<EstadoHoy, { texto: string; borde: string; chip: string }> = {
-  hecho: { texto: '✓ Entrenó hoy', borde: 'var(--color-ok)', chip: 'bg-ok text-sobre-ok' },
-  pendiente: { texto: '⏳ Falta cargar', borde: 'var(--color-azul)', chip: 'bg-azul/15 text-azul' },
-  descanso: { texto: '😌 Descanso', borde: 'transparent', chip: 'bg-borde text-texto-2' },
-  sin_plan: { texto: '⚠ Sin plan', borde: 'var(--color-mal)', chip: 'bg-mal/15 text-mal' },
+const ESTADO: Record<EstadoHoy, { texto: string; chip: string }> = {
+  hecho: { texto: 'Entrenó hoy', chip: 'bg-ok/12 text-ok' },
+  pendiente: { texto: 'Falta cargar', chip: 'bg-parcial/20 text-parcial-tinta' },
+  descanso: { texto: 'Descanso', chip: 'bg-suave text-texto-2' },
+  sin_plan: { texto: 'Sin plan', chip: 'bg-mal/12 text-mal' },
 }
+const ETIQUETA = 'inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-sm font-semibold'
+const sinAcentos = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 /** Todo el grupo en una pantalla: quién entrenó hoy, quién falta, alertas, ciclo, cuota y la carga de la semana. */
 export default function Tablero() {
@@ -42,6 +45,9 @@ export default function Tablero() {
   const [ciclos, setCiclos] = useState<Map<string, CicloCompartido>>(new Map())
   const [error, setError] = useState('')
   const [vista, setVista] = useState<'hoy' | 'carga' | 'descargas'>('hoy')
+  // Solo filtra lo que se ve: los totales y "cambiar el límite para todos" siguen usando a todo el grupo.
+  const [buscar, setBuscar] = useState('')
+  const coincide: Coincide = (a) => sinAcentos(a.nombre).includes(sinAcentos(buscar.trim()))
   // Carga acumulada desde la última descarga (null si todavía no se corrió el SQL).
   const [cargas, setCargas] = useState<Carga[] | null>(null)
   const recargarCargas = () => cargarCargas().then(setCargas)
@@ -109,87 +115,98 @@ export default function Tablero() {
   const fecha = fechaLarga(hoy)
 
   return (
-    <Pantalla titulo="Tablero del grupo" subtitulo={fecha.charAt(0).toUpperCase() + fecha.slice(1)} volver="/alumnos">
+    <Pantalla ancho="ancho" titulo="Tablero del grupo" subtitulo={fecha.charAt(0).toUpperCase() + fecha.slice(1)} volver="/inicio">
       <MensajeError>{error}</MensajeError>
       {!alumnos && !error && <Cargando />}
       {alumnos && (
         <>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4">
             <Indicador valor={`${cuenta('hecho')}/${conSesionHoy}`} texto="entrenaron hoy" tono="ok" />
             <Indicador valor={filas.reduce((t, f) => t + f.porEvaluar, 0)} texto="sesiones sin evaluar" tono="azul" />
             <Indicador valor={filas.filter((f) => f.alertas.length || f.estado === 'sin_plan').length} texto="con alertas" tono="mal" />
             <Indicador valor={filas.filter((f) => f.deuda.vencidas.length).length} texto="con cuota vencida" tono="mal" />
           </div>
 
-          <Pestanas
-            valor={vista}
-            onChange={setVista}
-            opciones={[
-              { valor: 'hoy', texto: '👥 Hoy' },
-              { valor: 'carga', texto: '📊 Semana' },
-              ...(cargas ? [{ valor: 'descargas' as const, texto: '💆 Descargas' }] : []),
-            ]}
-          />
+          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div className="w-full md:max-w-md">
+              <Pestanas
+                valor={vista}
+                onChange={setVista}
+                opciones={[
+                  { valor: 'hoy', texto: 'Hoy' },
+                  { valor: 'carga', texto: 'Semana' },
+                  ...(cargas ? [{ valor: 'descargas' as const, texto: 'Descargas' }] : []),
+                ]}
+              />
+            </div>
+            <Campo id="buscar-tablero" className="md:w-72" label="Buscar alumno" type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+          </div>
 
           {vista === 'hoy' && (
-            <ul className="grid grid-cols-2 gap-2">
-              {ordenadas.map((f) => {
-                const e = ESTADO[f.estado]
-                return (
-                  <li key={f.a.id}>
-                    <Link
-                      to={`/alumnos/${f.a.id}`}
-                      className="flex h-full flex-col gap-1.5 rounded-3xl border-2 bg-superficie p-3"
-                      style={{ borderColor: e.borde === 'transparent' ? 'var(--color-borde)' : e.borde }}
-                    >
-                      <span className="flex items-center gap-2">
-                        <Avatar url={f.a.profile_id ? perfiles[f.a.profile_id]?.avatar_url : null} nombre={f.a.nombre} tam={36} />
-                        <span className="min-w-0 truncate font-semibold leading-tight">{f.a.nombre.split(' ').slice(0, 2).join(' ')}</span>
-                      </span>
-                      <span className={`self-start rounded-full px-2 py-0.5 text-xs font-bold ${e.chip}`}>{e.texto}</span>
-                      <span className="flex flex-wrap gap-1">
-                        {f.porEvaluar > 0 && <span className="rounded-full border border-azul px-1.5 text-[0.7rem] font-bold text-azul">📝 {f.porEvaluar}</span>}
-                        {f.alertas.length > 0 && (
-                          <span className="rounded-full bg-mal/15 px-1.5 text-[0.7rem] font-bold text-mal" title={f.alertas.join(' · ')}>
-                            ⚠ {f.alertas.length}
+            <Tarjeta className="!py-1">
+              {ordenadas.length === 0 && <p className="py-4 text-texto-2">Todavía no hay alumnos. Dalos de alta desde Alumnos.</p>}
+              {ordenadas.length > 0 && !ordenadas.some((f) => coincide(f.a)) && <p className="py-4 text-texto-2">Ningún alumno coincide con lo que buscás.</p>}
+              <ul className="divide-y divide-borde">
+                {ordenadas
+                  .filter((f) => coincide(f.a))
+                  .map((f) => {
+                    const e = ESTADO[f.estado]
+                    return (
+                      <li key={f.a.id}>
+                        <Link
+                          to={`/alumnos/${f.a.id}`}
+                          className="-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-xl px-2 py-3 hover:bg-suave/60 md:grid-cols-[minmax(0,1.4fr)_8rem_minmax(0,1.6fr)_minmax(0,1fr)]"
+                        >
+                          <span className="flex min-w-0 items-center gap-3">
+                            <Avatar url={f.a.profile_id ? perfiles[f.a.profile_id]?.avatar_url : null} nombre={f.a.nombre} tam={40} />
+                            <span className="min-w-0 truncate font-semibold">{f.a.nombre}</span>
                           </span>
-                        )}
-                        {f.deuda.vencidas.length > 0 && <span className="rounded-full bg-mal px-1.5 text-[0.7rem] font-bold text-sobre-mal">💸 cuota</span>}
-                        {f.fase && <ChipFase e={f.fase} corto />}
-                        {f.carga && estadoCarga(f.carga).nivel === 'toca' && (
-                          <span className="rounded-full bg-[#FF6B6B]/15 px-1.5 text-[0.7rem] font-bold text-[#FF6B6B]" title={`${formatoKm(f.carga.km)} km desde la última descarga`}>
-                            💆 {Math.round(f.carga.km)} km
+                          <span className={`${ETIQUETA} justify-self-end md:justify-self-start ${e.chip}`}>{e.texto}</span>
+                          <span className="col-span-2 flex flex-wrap gap-1.5 empty:hidden md:col-span-1 md:empty:flex">
+                            {f.porEvaluar > 0 && <span className={`${ETIQUETA} bg-suave text-azul`}>{f.porEvaluar} por evaluar</span>}
+                            {f.alertas.length > 0 && (
+                              <span className={`${ETIQUETA} bg-mal/12 text-mal`} title={f.alertas.join(' · ')}>
+                                <Icono n="alerta" tam={14} /> {f.alertas.length} {f.alertas.length === 1 ? 'alerta' : 'alertas'}
+                              </span>
+                            )}
+                            {f.deuda.vencidas.length > 0 && <span className={`${ETIQUETA} bg-mal/12 text-mal`}>Cuota vencida</span>}
+                            {f.fase && <ChipFase e={f.fase} corto />}
+                            {f.carga && estadoCarga(f.carga).nivel === 'toca' && (
+                              <span className={`${ETIQUETA} bg-parcial/20 text-parcial-tinta`} title={`${formatoKm(f.carga.km)} km desde la última descarga`}>
+                                Descarga: {Math.round(f.carga.km)} km
+                              </span>
+                            )}
                           </span>
-                        )}
-                      </span>
-                      {f.kmPlan > 0 && (
-                        <span className="mt-auto block">
-                          <span className="flex justify-between font-mono text-[0.7rem] text-texto-2">
-                            <span>{formatoKm(f.kmHecho)} km</span>
-                            <span>{formatoKm(f.kmPlan)}</span>
+                          <span className="col-span-2 empty:hidden md:col-span-1 md:empty:block">
+                            {f.kmPlan > 0 && (
+                              <span className="flex items-center gap-2.5 whitespace-nowrap text-sm">
+                                <span className="corte-avance block h-2.5 min-w-0 flex-1 bg-plan" aria-hidden="true">
+                                  <span className="block h-full bg-hecho" style={{ width: `${Math.min(100, (100 * f.kmHecho) / f.kmPlan)}%` }} />
+                                </span>
+                                {formatoKm(f.kmHecho)} de {formatoKm(f.kmPlan)} km
+                              </span>
+                            )}
                           </span>
-                          <span className="block h-1.5 overflow-hidden rounded-full bg-borde">
-                            <span className="block h-full rounded-full bg-ok" style={{ width: `${Math.min(100, (100 * f.kmHecho) / f.kmPlan)}%` }} />
-                          </span>
-                        </span>
-                      )}
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
+                        </Link>
+                      </li>
+                    )
+                  })}
+              </ul>
+            </Tarjeta>
           )}
 
-          {vista === 'carga' && <CargaSemana filas={filas} lunes={lunes} />}
-          {vista === 'descargas' && <Descargas filas={filas} onCambio={recargarCargas} />}
+          {vista === 'carga' && <CargaSemana filas={filas} lunes={lunes} coincide={coincide} />}
+          {vista === 'descargas' && <Descargas filas={filas} onCambio={recargarCargas} coincide={coincide} />}
         </>
       )}
     </Pantalla>
   )
 }
 
+type Coincide = (a: Alumno) => boolean
+
 /** Carga acumulada de cada alumno desde su última descarga: a quién recomendarle fisio. */
-function Descargas({ filas, onCambio }: { filas: { a: Alumno; carga: Carga | null }[]; onCambio: () => void }) {
+function Descargas({ filas, onCambio, coincide }: { filas: { a: Alumno; carga: Carga | null }[]; onCambio: () => void; coincide: Coincide }) {
   const [enviando, setEnviando] = useState<string | null>(null)
   const [aviso, setAviso] = useState('')
   const [umbralTodos, setUmbralTodos] = useState(false)
@@ -211,14 +228,14 @@ function Descargas({ filas, onCambio }: { filas: { a: Alumno; carga: Carga | nul
 
   return (
     <Tarjeta>
-      <Titulo>💆 Carga acumulada</Titulo>
+      <Titulo>Carga acumulada</Titulo>
       <p className="-mt-1 mb-3 text-sm text-texto-2">
-        Km desde la última descarga muscular de cada uno. {tocan > 0 ? <b className="text-[#FF6B6B]">{tocan} ya pasaron su límite.</b> : 'Nadie pasó su límite.'}
+        Km desde la última descarga muscular de cada uno. {tocan > 0 ? <b className="text-mal">{tocan} ya pasaron su límite.</b> : 'Nadie pasó su límite.'}
         {sinDato > 0 && ` ${sinDato} todavía no registraron ninguna descarga (en gris, con sus km de las últimas 4 semanas): pediles que carguen la última en Mi salud → Carga.`}
       </p>
       {aviso && <p className="mb-2 text-sm font-semibold text-ok">{aviso}</p>}
-      <ul className="flex flex-col gap-3">
-        {ordenadas.map((f) => {
+      <ul className="grid grid-cols-1 gap-4 md:gap-x-8 lg:grid-cols-2">
+        {ordenadas.filter((f) => coincide(f.a)).map((f) => {
           const e = estadoCarga(f.carga)
           return (
             <li key={f.a.id} className="flex items-center gap-2">
@@ -227,7 +244,7 @@ function Descargas({ filas, onCambio }: { filas: { a: Alumno; carga: Carga | nul
                   <span className="truncate font-semibold">{f.a.nombre.split(' ').slice(0, 2).join(' ')}</span>
                   <span className="shrink-0 font-mono text-xs">
                     {formatoKm(f.carga.km)}/{f.carga.umbral_km} km{' '}
-                    <span className="rounded-full px-1.5 font-sans font-bold" style={{ color: e.color, background: `color-mix(in oklab, ${e.color} 15%, transparent)` }}>
+                    <span className="rounded-md px-1.5 font-sans font-semibold text-tinta" style={{ background: `color-mix(in oklab, ${e.color} 15%, transparent)` }}>
                       {e.texto}
                     </span>
                   </span>
@@ -235,9 +252,9 @@ function Descargas({ filas, onCambio }: { filas: { a: Alumno; carga: Carga | nul
                 <span className="block h-2.5 overflow-hidden rounded-full bg-borde">
                   <span className="block h-full rounded-full" style={{ width: `${Math.min(100, 100 * e.pct)}%`, background: e.nivel === 'sin_dato' ? 'var(--color-texto-2)' : e.color, opacity: e.nivel === 'sin_dato' ? 0.35 : 1 }} />
                 </span>
-                <span className="mt-0.5 block text-[0.7rem] text-texto-2">
+                <span className="mt-0.5 block text-xs text-texto-2">
                   {f.carga.ultima_descarga ? `Última: ${formatoFecha(f.carga.ultima_descarga)}` : 'Sin descargas registradas (últimas 4 semanas)'}
-                  {f.carga.recomendada_el && ` · 💬 recomendada el ${formatoFecha(f.carga.recomendada_el)}`}
+                  {f.carga.recomendada_el && ` · recomendada el ${formatoFecha(f.carga.recomendada_el)}`}
                 </span>
               </Link>
               {(e.nivel === 'cerca' || e.nivel === 'toca') && !f.carga.recomendada_el && (
@@ -245,10 +262,10 @@ function Descargas({ filas, onCambio }: { filas: { a: Alumno; carga: Carga | nul
                   type="button"
                   onClick={() => recomendar(f)}
                   disabled={enviando === f.a.id}
-                  className="boton-accion min-h-11 shrink-0 rounded-full px-3 text-xs font-bold"
+                  className="boton-accion min-h-11 shrink-0 rounded-xl px-3 text-sm font-semibold"
                   aria-label={`Recomendar descarga a ${f.a.nombre}`}
                 >
-                  {enviando === f.a.id ? '…' : '💬 Recomendar'}
+                  {enviando === f.a.id ? '…' : 'Recomendar'}
                 </button>
               )}
             </li>
@@ -258,8 +275,8 @@ function Descargas({ filas, onCambio }: { filas: { a: Alumno; carga: Carga | nul
       <p className="mt-3 text-xs text-texto-2">
         Verde: bien · amarillo: pasó el 75 % del límite · rojo: toca descarga. Tocá un nombre para ver su historial o cambiarle el límite.
       </p>
-      <button type="button" className="mt-2 text-sm font-semibold text-azul underline" onClick={() => setUmbralTodos(true)}>
-        ⚙️ Cambiar el límite para todos
+      <button type="button" className="mt-2 flex min-h-11 items-center gap-2 text-sm font-semibold text-azul" onClick={() => setUmbralTodos(true)}>
+        <Icono n="ajustes" tam={18} /> Cambiar el límite para todos
       </button>
       <FormUmbral
         abierta={umbralTodos}
@@ -276,26 +293,27 @@ function Descargas({ filas, onCambio }: { filas: { a: Alumno; carga: Carga | nul
 }
 
 /** Km de cada alumno en la semana contra lo planificado: quién se pasó y quién quedó corto. */
-function CargaSemana({ filas, lunes }: { filas: { a: Alumno; kmPlan: number; kmHecho: number; kmHastaHoy: number }[]; lunes: string }) {
+function CargaSemana({ filas, lunes, coincide }: { filas: { a: Alumno; kmPlan: number; kmHecho: number; kmHastaHoy: number }[]; lunes: string; coincide: Coincide }) {
   const con = filas.filter((f) => f.kmPlan > 0)
   const max = Math.max(1, ...con.map((f) => Math.max(f.kmPlan, f.kmHecho)))
   const estado = (f: (typeof con)[number]) => {
     const ref = f.kmHastaHoy || f.kmPlan
     const pct = ref ? f.kmHecho / ref : 0
-    return pct > 1.15 ? { t: 'Se pasó', c: '#FF6B6B' } : pct >= 0.8 ? { t: 'Bien', c: 'var(--color-ok)' } : { t: 'Corto', c: '#F2B544' }
+    if (pct > 1.15) return { t: 'Se pasó', c: 'var(--color-mal)', chip: 'bg-mal/12 text-mal' }
+    return pct >= 0.8 ? { t: 'Bien', c: 'var(--color-ok)', chip: 'bg-ok/12 text-ok' } : { t: 'Corto', c: 'var(--color-parcial)', chip: 'bg-parcial/20 text-parcial-tinta' }
   }
   const ordenadas = [...con].sort((x, y) => y.kmHecho / (y.kmHastaHoy || y.kmPlan) - x.kmHecho / (x.kmHastaHoy || x.kmPlan))
   const total = con.reduce((t, f) => t + f.kmHecho, 0)
   const totalPlan = con.reduce((t, f) => t + f.kmPlan, 0)
   return (
     <Tarjeta>
-      <Titulo>📊 Carga de la semana</Titulo>
+      <Titulo>Carga de la semana</Titulo>
       <p className="-mt-1 mb-3 text-sm text-texto-2">
         Semana {rangoSemana(lunes)} · el grupo lleva <b className="font-mono text-tinta">{formatoKm(total)}</b> de {formatoKm(totalPlan)} km. Se compara con lo planificado hasta hoy.
       </p>
       {con.length === 0 && <p className="text-sm text-texto-2">Todavía no hay planes con km esta semana.</p>}
-      <ul className="flex flex-col gap-2.5">
-        {ordenadas.map((f) => {
+      <ul className="grid grid-cols-1 gap-3 md:gap-x-8 lg:grid-cols-2">
+        {ordenadas.filter((f) => coincide(f.a)).map((f) => {
           const e = estado(f)
           return (
             <li key={f.a.id}>
@@ -304,7 +322,7 @@ function CargaSemana({ filas, lunes }: { filas: { a: Alumno; kmPlan: number; kmH
                   <span className="truncate font-semibold">{f.a.nombre.split(' ').slice(0, 2).join(' ')}</span>
                   <span className="shrink-0 font-mono text-xs">
                     {formatoKm(f.kmHecho)}/{formatoKm(f.kmPlan)} km{' '}
-                    <span className="rounded-full px-1.5 font-sans font-bold" style={{ color: e.c, background: `color-mix(in oklab, ${e.c} 15%, transparent)` }}>
+                    <span className={`rounded-md px-1.5 font-sans font-semibold ${e.chip}`}>
                       {e.t}
                     </span>
                   </span>
@@ -320,8 +338,8 @@ function CargaSemana({ filas, lunes }: { filas: { a: Alumno; kmPlan: number; kmH
         })}
       </ul>
       <p className="mt-3 text-xs text-texto-2">Franja gris: lo planificado de la semana. Color: lo que lleva hecho (verde bien, amarillo corto, rojo se pasó).</p>
-      <Link to="/resumen-semanal" className="mt-3 flex min-h-11 items-center justify-center rounded-xl border-2 border-azul font-semibold text-azul">
-        📋 Resumen y evaluación de la semana por alumno ›
+      <Link to="/resumen-semanal" className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl border border-borde px-3 text-center font-semibold hover:border-azul hover:text-azul md:mx-auto md:w-fit md:px-6">
+        <Icono n="semana" tam={20} /> Resumen y evaluación de la semana por alumno
       </Link>
     </Tarjeta>
   )

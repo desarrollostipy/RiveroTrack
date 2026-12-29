@@ -9,6 +9,7 @@ import { hoyPY } from '../../lib/fechas'
 import { leerDuracion, tipearDuracion } from '../../lib/formato'
 import type { Competencia } from '../../lib/tipos'
 import { Pantalla } from '../../components/Pantalla'
+import { Icono } from '../../components/Iconos'
 import { DetalleCompetencia, FormResultado, OpcionesDistancia, SelectorDisciplina } from '../../components/Competencias'
 import { DISCIPLINAS, disciplinaDe, errorDistanciaComp, leerDistanciaComp, type Disciplina } from '../../lib/disciplinas'
 import { EventosAlumno } from '../../components/comunidad/Eventos'
@@ -47,13 +48,16 @@ export default function Carreras() {
   return (
     <Pantalla
       titulo="Carreras"
+      ancho="ancho"
       subtitulo="Tus competencias y resultados"
       derecha={
         <div className="flex gap-2">
-          <Link to="/calculadora" aria-label="Calculadora de ritmos" className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-borde bg-superficie text-xl">
-            📊
+          <Link to="/calculadora" aria-label="Calculadora de ritmos" className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-borde bg-superficie hover:border-azul hover:text-azul">
+            <Icono n="calculadora" />
           </Link>
-          <Boton onClick={() => setProponiendo(true)}>+ Proponer</Boton>
+          <Boton className="flex items-center gap-1.5" onClick={() => setProponiendo(true)}>
+            <Icono n="sumar" tam={20} /> Proponer
+          </Boton>
         </div>
       }
     >
@@ -66,14 +70,15 @@ export default function Carreras() {
           <Titulo>Próximas</Titulo>
           {proximas.length === 0 && (
             <Vacio>
-              ¿Querés correr alguna carrera? Tocá <strong>+ Proponer</strong> y tu entrenador te dice si la podés correr.
+              ¿Querés correr alguna carrera? Tocá <strong>Proponer</strong> y tu entrenador te dice si la podés correr.
             </Vacio>
           )}
+          <div className="grid items-start gap-3 empty:hidden md:grid-cols-2 md:gap-4 xl:grid-cols-3 [&>*]:min-w-0">
           {proximas.map((c) => (
             <DetalleCompetencia key={c.id} c={c}>
               {c.estado === 'aprobada' && disciplinaDe(c) === 'running' && (
-                <Link to={`/carrera/${c.id}`} className="flex min-h-11 items-center justify-center rounded-xl bg-azul font-semibold text-sobre-azul">
-                  🏁 Modo carrera
+                <Link to={`/carrera/${c.id}`} className="boton-accion flex min-h-11 items-center justify-center gap-2 rounded-xl font-semibold">
+                  <Icono n="bandera" tam={20} /> Modo carrera
                 </Link>
               )}
               {c.estado === 'propuesta' && (
@@ -83,28 +88,30 @@ export default function Carreras() {
               )}
             </DetalleCompetencia>
           ))}
+          </div>
 
           <Titulo>Resultados</Titulo>
           {pasadas.length === 0 && <Vacio>Acá van a quedar tus carreras con sus resultados.</Vacio>}
+          <div className="grid items-start gap-3 empty:hidden md:grid-cols-2 md:gap-4 xl:grid-cols-3 [&>*]:min-w-0">
           {pasadas.map((c) => (
             <DetalleCompetencia key={c.id} c={c}>
               {c.fecha === hoy && !c.resultado_tiempo_seg && resultadoDe !== c.id && disciplinaDe(c) === 'running' && (
-                <Link to={`/carrera/${c.id}`} className="flex min-h-11 items-center justify-center rounded-xl border border-azul font-semibold text-azul">
-                  🏁 Modo carrera
+                <Link to={`/carrera/${c.id}`} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-azul font-semibold text-azul">
+                  <Icono n="bandera" tam={20} /> Modo carrera
                 </Link>
               )}
               {resultadoDe === c.id ? (
                 <FormResultado
                   c={c}
                   onCancelar={() => setResultadoDe(null)}
-                  onListo={() => (setResultadoDe(null), setAviso('¡Resultado guardado! Compartilo con tu foto 📸'), cargar())}
+                  onListo={() => (setResultadoDe(null), setAviso('¡Resultado guardado! Compartilo con tu foto.'), cargar())}
                 />
               ) : c.resultado_tiempo_seg ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <BotonCompartir
                     permitirFoto
                     variante="primario"
-                    etiqueta="📸 Compartir mi resultado"
+                    etiqueta="Compartir mi resultado"
                     nombreArchivo={`carrera-${c.fecha}.png`}
                     texto={`🏁 ${c.nombre} #RiveroTrack`}
                     generar={(d) => imagenDeCarrera(c, alumno.nombre, d)}
@@ -114,12 +121,13 @@ export default function Carreras() {
                   </Boton>
                 </div>
               ) : (
-                <Boton className="self-start" onClick={() => setResultadoDe(c.id)}>
-                  ⏱️ Cargar mi resultado
+                <Boton className="flex items-center gap-2 self-start" onClick={() => setResultadoDe(c.id)}>
+                  <Icono n="cronometro" tam={20} /> Cargar mi resultado
                 </Boton>
               )}
             </DetalleCompetencia>
           ))}
+          </div>
         </>
       )}
 
@@ -144,6 +152,7 @@ function Proponer({ abierta, onCerrar, onListo }: { abierta: boolean; onCerrar: 
     if (fecha < hoyPY()) return setError('La fecha ya pasó.')
     const errDist = errorDistanciaComp(disciplina, km.trim() ? leerDistanciaComp(disciplina, km) : null)
     if (errDist) return setError(errDist)
+    if (objetivo.trim() && !leerDuracion(objetivo)) return setError('Revisá el tiempo objetivo, por ejemplo 50:00 (los segundos van hasta 59).')
     const { data: nuevaId, error } = await supabase.rpc('proponer_competencia', {
       p_nombre: nombre,
       p_fecha: fecha,

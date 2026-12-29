@@ -1,3 +1,4 @@
+import { Icono } from '../../components/Iconos'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { supabase } from '../../lib/supabase'
@@ -39,6 +40,7 @@ export default function Solicitudes() {
   const [revisadas, setRevisadas] = useState<Solicitud[]>([])
   const [sinAcceso, setSinAcceso] = useState<Pick<Alumno, 'id' | 'nombre' | 'ci'>[]>([])
   const [config, setConfig] = useState({ monto: 0, dia: 10 })
+  const [buscar, setBuscar] = useState('')
 
   const cargar = useCallback(async () => {
     const [p, r, a, c] = await Promise.all([
@@ -58,23 +60,33 @@ export default function Solicitudes() {
   }, [cargar])
 
   return (
-    <Pantalla titulo="Solicitudes de alta" subtitulo="Alumnos que se registraron desde la app" volver="/alumnos">
+    <Pantalla ancho="ancho" titulo="Solicitudes de alta" subtitulo="Alumnos que se registraron desde la app" volver="/inicio">
       {pendientes === null && <Cargando />}
       {pendientes?.length === 0 && <Vacio>No hay solicitudes pendientes.</Vacio>}
-      {pendientes?.map((s) => (
-        <TarjetaSolicitud key={s.id} s={s} sinAcceso={sinAcceso} config={config} onCambio={cargar} />
-      ))}
+      {(pendientes?.length ?? 0) > 4 && (
+        <Campo id="buscar-solicitud" className="md:max-w-sm" label="Buscar" type="search" placeholder="Nombre o CI" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+      )}
+      {!!pendientes?.length && (
+        <ul className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+          {pendientes.map((s) => (
+            // Las que no coinciden se ocultan sin desmontarse: no se pierde lo ya cargado.
+            <li key={s.id} className={`${s.nombre} ${s.ci}`.toLowerCase().includes(buscar.trim().toLowerCase()) ? '' : 'hidden'}>
+              <TarjetaSolicitud s={s} sinAcceso={sinAcceso} config={config} onCambio={cargar} />
+            </li>
+          ))}
+        </ul>
+      )}
 
       {revisadas.length > 0 && (
         <details className="rounded-2xl border border-borde bg-superficie p-3 text-sm">
           <summary className="min-h-11 cursor-pointer content-center font-semibold">Revisadas recientemente</summary>
           <ul className="flex flex-col divide-y divide-borde">
             {revisadas.map((s) => (
-              <li key={s.id} className="flex justify-between py-2">
+              <li key={s.id} className="flex justify-between gap-2 py-2">
                 <span>
                   {s.nombre} · CI {s.ci}
                 </span>
-                <span className={s.estado === 'aceptada' ? 'text-ok' : 'text-mal'}>
+                <span className={`self-start rounded-md px-2 py-0.5 font-semibold ${s.estado === 'aceptada' ? 'bg-ok/12 text-ok' : 'bg-mal/12 text-mal'}`}>
                   {s.estado === 'aceptada' ? 'Aceptada' : 'Rechazada'} {s.revisado_at ? formatoFecha(s.revisado_at) : ''}
                 </span>
               </li>
@@ -154,7 +166,7 @@ function TarjetaSolicitud({
   return (
     <Tarjeta className="flex flex-col gap-3">
       <div>
-        <p className="font-titulo text-lg font-extrabold">{s.nombre}</p>
+        <p className="font-titulo text-lg font-bold">{s.nombre}</p>
         <p className="text-sm text-texto-2">
           CI {s.ci} · {s.sexo === 'F' ? 'Mujer' : 'Hombre'}
           {anios ? ` · ${anios} años` : ''} · se registró el {formatoFecha(s.created_at)}
@@ -194,8 +206,8 @@ function TarjetaSolicitud({
       </dl>
       {s.comentario && <p className="rounded-xl bg-fondo px-3 py-2 text-sm">“{s.comentario}”</p>}
 
-      <div className="flex flex-col gap-3 rounded-xl border border-azul/30 p-3">
-        <p className="text-sm font-semibold text-azul">Para darlo de alta</p>
+      <div className="flex flex-col gap-3 rounded-xl border border-borde p-3">
+        <p className="font-semibold">Para darlo de alta</p>
         <Opciones label="Nivel" valor={nivel} onChange={setNivel} opciones={NIVELES} />
         <div className="grid grid-cols-2 gap-3">
           <Campo id={`cuota-${s.id}`} label="Cuota mensual (Gs.)" inputMode="numeric" value={cuota} onChange={(e) => setCuota(miles(leerMonto(e.target.value)))} />
@@ -206,7 +218,11 @@ function TarjetaSolicitud({
             <p>
               Ya tenías cargada la ficha de <strong>{mismaCi.nombre}</strong> con la CI {s.ci}. Al aceptar, esta persona entra a esa ficha con todo su
               historial (salud, pagos, sesiones).
-              {nombreDistinto && ' ⚠️ El nombre no coincide: verificá por teléfono que sea la misma persona.'}
+              {nombreDistinto && (
+                <strong className="mt-1 flex items-start gap-1.5">
+                  <Icono n="alerta" tam={18} /> El nombre no coincide: verificá por teléfono que sea la misma persona.
+                </strong>
+              )}
             </p>
             <label className="mt-2 flex min-h-11 items-center gap-2 font-semibold">
               <input type="checkbox" className="h-5 w-5" checked={confirmado} onChange={(e) => setConfirmado(e.target.checked)} />

@@ -1,3 +1,4 @@
+import { Icono } from '../../../components/Iconos'
 import { useCallback, useEffect, useState } from 'react'
 import { avisarSiFalla } from '../../../lib/consultas'
 import { supabase } from '../../../lib/supabase'
@@ -46,8 +47,8 @@ export function Competencias({ alumnoId, onMarca }: { alumnoId: string; onMarca?
 
   return (
     <Tarjeta>
-      <Titulo accion={<Boton variante="texto" onClick={() => setAbierta(true)}>+ Competencia</Boton>}>
-        Competencias{pendientes ? <span className="ml-2 whitespace-nowrap rounded-full bg-parcial px-2 align-middle text-sm text-[#0B1B3A]">{pendientes} para aprobar</span> : null}
+      <Titulo accion={<Boton variante="texto" className="flex items-center gap-1" onClick={() => setAbierta(true)}><Icono n="sumar" tam={18} /> Competencia</Boton>}>
+        Competencias{pendientes ? ' ' : ''}{pendientes ? <span className="ml-1 whitespace-nowrap rounded-md bg-parcial/20 px-2 py-0.5 align-middle font-sans text-sm font-semibold tracking-normal text-parcial-tinta [font-stretch:100%]">{pendientes} para aprobar</span> : null}
       </Titulo>
       <MensajeOk>{aviso}</MensajeOk>
       {proximas.length === 0 && <p className="text-sm text-texto-2">Sin competencias próximas.</p>}
@@ -197,7 +198,7 @@ export function Marcas({ alumnoId }: { alumnoId: string }) {
 
   return (
     <Tarjeta>
-      <Titulo accion={<Boton variante="texto" onClick={() => setAbierta(true)}>+ Marca</Boton>}>Marcas personales</Titulo>
+      <Titulo accion={<Boton variante="texto" className="flex items-center gap-1" onClick={() => setAbierta(true)}><Icono n="sumar" tam={18} /> Marca</Boton>}>Marcas personales</Titulo>
       {lista.length === 0 && <p className="text-sm text-texto-2">Sin marcas cargadas.</p>}
       <ul className="flex flex-col divide-y divide-borde">
         {lista.map((m) => (
@@ -210,7 +211,7 @@ export function Marcas({ alumnoId }: { alumnoId: string }) {
               </span>
             </span>
             <Boton variante="texto" onClick={() => borrar(m)} aria-label={`Borrar marca de ${m.distancia}`}>
-              ✕
+              <Icono n="cerrar" tam={18} />
             </Boton>
           </li>
         ))}

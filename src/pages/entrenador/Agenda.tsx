@@ -7,6 +7,7 @@ import { formatoKm, formatoRitmo } from '../../lib/formato'
 import { textoMolestia, type Bienestar, type Molestia } from '../../lib/salud'
 import type { EntrenamientoGrupal, SemanaCompleta, SesionCompleta } from '../../lib/tipos'
 import { Pantalla } from '../../components/Pantalla'
+import { Icono } from '../../components/Iconos'
 import { useTipos } from '../../components/Semana'
 import { EmojisBienestar } from '../../components/salud/Bienestar'
 import { DEPORTES, kmCorridos, nombreActividad, type ActividadExtra } from '../../lib/extras'
@@ -80,36 +81,36 @@ export default function Agenda() {
   const etiqueta = dia === hoy ? 'Hoy' : dia === sumarDias(hoy, 1) ? 'Mañana' : dia === sumarDias(hoy, -1) ? 'Ayer' : null
 
   return (
-    <Pantalla titulo="Agenda" volver="/alumnos">
-      <SelectorPeriodo texto={fechaLarga(dia)} detalle={etiqueta} onAnterior={() => setDia(sumarDias(dia, -1))} onSiguiente={() => setDia(sumarDias(dia, 1))} />
+    <Pantalla ancho="ancho" titulo="Agenda" volver="/inicio">
+      <div className="grid gap-3 lg:grid-cols-[24rem_1fr] lg:items-center">
+        <SelectorPeriodo texto={fechaLarga(dia)} detalle={etiqueta} onAnterior={() => setDia(sumarDias(dia, -1))} onSiguiente={() => setDia(sumarDias(dia, 1))} />
 
-      <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-2xl bg-superficie p-3">
-          <p className="font-titulo text-2xl font-extrabold">{filas.length}</p>
-          <p className="text-xs text-texto-2">entrenan</p>
-        </div>
-        <div className="rounded-2xl bg-ok/10 p-3">
-          <p className="font-titulo text-2xl font-extrabold text-ok">{hechos}</p>
-          <p className="text-xs text-texto-2">registraron</p>
-        </div>
-        <div className="rounded-2xl bg-superficie p-3">
-          <p className="font-titulo text-2xl font-extrabold">{bienestar.length}</p>
-          <p className="text-xs text-texto-2">contaron cómo están</p>
+        <div className="grid grid-cols-3 gap-px overflow-hidden rounded-3xl border border-borde bg-borde">
+          <div className="bg-superficie px-3 py-2.5">
+            <p className="font-titulo text-2xl font-bold">{filas.length}</p>
+            <p className="text-sm text-texto-2">entrenan</p>
+          </div>
+          <div className="bg-superficie px-3 py-2.5">
+            <p className="font-titulo text-2xl font-bold text-ok">{hechos}</p>
+            <p className="text-sm text-texto-2">registraron</p>
+          </div>
+          <div className="bg-superficie px-3 py-2.5">
+            <p className="font-titulo text-2xl font-bold">{bienestar.length}</p>
+            <p className="text-sm text-texto-2">contaron cómo están</p>
+          </div>
         </div>
       </div>
 
       {grupales.map((g) => (
-        <Link key={g.id} to={`/asistencia/${g.id}`} className="flex items-center gap-3 rounded-2xl bg-azul px-4 py-3 text-sobre-azul">
-          <span className="text-2xl" aria-hidden="true">
-            📍
-          </span>
+        <Link key={g.id} to={`/asistencia/${g.id}`} className="flex items-center gap-3 rounded-3xl bg-cobalto px-4 py-3 text-white">
+          <Icono n="lugar" tam={26} />
           <span className="flex-1">
             <span className="block font-semibold">
               Entrenamiento grupal{g.hora ? ` · ${g.hora.slice(0, 5)}` : ''}
             </span>
             <span className="block text-sm text-white/85">{[g.lugar, g.descripcion].filter(Boolean).join(' · ') || 'Tomar asistencia'}</span>
           </span>
-          <span aria-hidden="true">›</span>
+          <Icono n="derecha" tam={20} />
         </Link>
       ))}
 
@@ -132,8 +133,7 @@ export default function Agenda() {
       {filas.length === 0 ? (
         <Vacio>Nadie tiene sesiones planificadas para este día.</Vacio>
       ) : (
-        <Tarjeta className="p-0">
-          <ul className="divide-y divide-borde">
+        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {filas.map((f) => {
               const b = bienestar.find((x) => x.alumno_id === f.alumnoId)
               const dolor = molestias.filter((m) => m.alumno_id === f.alumnoId).sort((x, y) => y.intensidad - x.intensidad)[0]
@@ -141,8 +141,8 @@ export default function Agenda() {
               const fase = c ? faseCompartida(c.registros, c.info, dia) : null
               const consejo = c ? sugerenciaEntrenador(fase, c.sintomas.find((s) => s.fecha === dia)) : null
               return (
-                <li key={f.alumnoId}>
-                  <Link to={`/alumnos/${f.alumnoId}`} className="flex gap-3 p-3 hover:bg-fondo">
+                <li key={f.alumnoId} className="min-w-0">
+                  <Link to={`/alumnos/${f.alumnoId}`} className="flex h-full gap-3 rounded-3xl border border-borde bg-superficie p-3 hover:border-azul md:p-4">
                     <Avatar url={f.avatar} nombre={f.nombre} tam={44} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
@@ -160,12 +160,15 @@ export default function Agenda() {
                             <EtiquetaTipo nombre={t.nombre} color={t.color} />
                             <span className="truncate">{s.resumen || t.nombre}</span>
                             {s.registro ? (
-                              <span className="font-mono font-semibold text-ok">
-                                ✓ {kmCorridos(s.registro) ? `${formatoKm(kmCorridos(s.registro))} km` : 'hecho'}
+                              <span className="flex items-center gap-1 font-mono font-semibold text-ok">
+                                <Icono n="ok" tam={15} />
+                                {kmCorridos(s.registro) ? `${formatoKm(kmCorridos(s.registro))} km` : 'hecho'}
                                 {s.registro.ritmo_prom_seg ? ` · ${formatoRitmo(s.registro.ritmo_prom_seg)}` : ''}
                               </span>
                             ) : (
-                              <span className="text-texto-2">⏳ pendiente</span>
+                              <span className="flex items-center gap-1 text-texto-2">
+                                <Icono n="reloj" tam={15} /> pendiente
+                              </span>
                             )}
                           </div>
                         )
@@ -184,8 +187,9 @@ export default function Agenda() {
                         </p>
                       )}
                       {dolor && (
-                        <p className={`mt-1 text-sm font-semibold ${dolor.intensidad >= 7 ? 'text-mal' : 'text-[#9A6B00]'}`}>
-                          🩹 {textoMolestia(dolor)} · {dolor.intensidad}/10
+                        <p className={`mt-1 text-sm font-semibold ${dolor.intensidad >= 7 ? 'text-mal' : 'text-parcial-tinta'}`}>
+                          <Icono n="alerta" tam={16} className="mr-1.5 inline align-text-bottom" />
+                          {textoMolestia(dolor)} · {dolor.intensidad}/10
                         </p>
                       )}
                     </div>
@@ -193,8 +197,7 @@ export default function Agenda() {
                 </li>
               )
             })}
-          </ul>
-        </Tarjeta>
+        </ul>
       )}
     </Pantalla>
   )

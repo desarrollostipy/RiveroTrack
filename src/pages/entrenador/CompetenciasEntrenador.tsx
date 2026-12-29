@@ -1,3 +1,4 @@
+import { Icono } from '../../components/Iconos'
 import { useCallback, useEffect, useState } from 'react'
 import { avisarSiFalla } from '../../lib/consultas'
 import { Link } from 'react-router'
@@ -22,9 +23,10 @@ export default function CompetenciasEntrenador() {
   const cargar = useCallback(async () => {
     const [c, a] = await Promise.all([
       supabase.from('competencias').select('*').gte('fecha', sumarDias(hoy, -120)).order('fecha'),
-      supabase.from('alumnos').select('id, nombre'),
+      supabase.from('alumnos').select('id, nombre, activo'),
     ])
-    setLista((c.data ?? []) as Competencia[])
+    const bajas = new Set(((a.data ?? []) as Alumno[]).filter((x) => x.activo === false).map((x) => x.id))
+    setLista(((c.data ?? []) as Competencia[]).filter((x) => !bajas.has(x.alumno_id)))
     setNombres(Object.fromEntries(((a.data ?? []) as Alumno[]).map((x) => [x.id, x.nombre])))
   }, [hoy])
 
@@ -42,13 +44,13 @@ export default function CompetenciasEntrenador() {
   }, [lista])
 
   const nombreDe = (c: Competencia) => (
-    <Link to={`/alumnos/${c.alumno_id}`} className="underline">
+    <Link to={`/alumnos/${c.alumno_id}`} className="font-semibold text-azul underline">
       {nombres[c.alumno_id] ?? 'Alumno'}
     </Link>
   )
 
   return (
-    <Pantalla titulo="Competencias" subtitulo="De todos tus alumnos" volver="/alumnos">
+    <Pantalla ancho="ancho" titulo="Competencias" subtitulo="De todos tus alumnos" volver="/inicio">
       {lista === null ? (
         <Cargando />
       ) : (
@@ -68,12 +70,14 @@ export default function CompetenciasEntrenador() {
             <>
               <Titulo>Para aprobar</Titulo>
               {aprobar.length === 0 && <Vacio>No hay competencias esperando tu respuesta.</Vacio>}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:items-start xl:grid-cols-3">
               {aprobar.map((c) => (
                 <DetalleCompetencia key={c.id} c={c}>
                   <p className="-mt-1 text-sm">Propuesta por {nombreDe(c)}</p>
                   <RevisarCompetencia c={c} onListo={cargar} />
                 </DetalleCompetencia>
               ))}
+              </div>
             </>
           )}
 
@@ -81,12 +85,14 @@ export default function CompetenciasEntrenador() {
             <>
               <Titulo>Próximas</Titulo>
               {proximas.length === 0 && <Vacio>No hay competencias aprobadas próximamente.</Vacio>}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:items-start xl:grid-cols-3">
               {proximas.map((c) => (
                 <DetalleCompetencia key={c.id} c={c}>
                   <p className="-mt-1 text-sm">{nombreDe(c)}</p>
                   <HoraYPlan c={c} onCambio={cargar} />
                 </DetalleCompetencia>
               ))}
+              </div>
             </>
           )}
 
@@ -94,6 +100,7 @@ export default function CompetenciasEntrenador() {
             <>
               <Titulo>Resultados (últimos 4 meses)</Titulo>
               {resultados.length === 0 && <Vacio>Todavía no hay carreras corridas.</Vacio>}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:items-start xl:grid-cols-3">
               {resultados.map((c) => (
                 <DetalleCompetencia key={c.id} c={c}>
                   <p className="-mt-1 text-sm">
@@ -102,6 +109,7 @@ export default function CompetenciasEntrenador() {
                   </p>
                 </DetalleCompetencia>
               ))}
+              </div>
             </>
           )}
         </>
@@ -122,11 +130,11 @@ function HoraYPlan({ c, onCambio }: { c: Competencia; onCambio: () => void }) {
     <div className="flex flex-wrap items-end gap-2">
       <label className="flex flex-col text-sm font-semibold">
         Largada
-        <input type="time" value={hora} onChange={(e) => guardar(e.target.value)} className="min-h-11 rounded-xl border border-borde bg-superficie px-3 font-mono" />
+        <input type="time" value={hora} onChange={(e) => guardar(e.target.value)} className="min-h-11 rounded-xl border-[1.5px] border-borde bg-superficie px-3 font-mono" />
       </label>
       {disciplinaDe(c) === 'running' && (
-        <Link to={`/plan-carrera/${c.id}`} className="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-azul px-3 text-sm font-semibold text-azul">
-          🧭 Armar plan de carrera
+        <Link to={`/plan-carrera/${c.id}`} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-borde bg-superficie px-3 text-sm font-semibold hover:border-azul hover:text-azul">
+          <Icono n="bandera" tam={18} /> Armar plan de carrera
         </Link>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { Icono } from '../../components/Iconos'
 import { useCallback, useEffect, useState } from 'react'
 import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
@@ -105,12 +106,12 @@ export default function EventosEntrenador() {
 
   function Tarjetas({ lista }: { lista: Evento[] }) {
     return (
-      <ul className="flex flex-col gap-2">
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {lista.map((e) => {
           const anotados = inscripciones.filter((i) => i.evento_id === e.id)
           return (
             <li key={e.id}>
-              <Tarjeta>
+              <Tarjeta className="flex h-full flex-col">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold">{e.titulo}</p>
@@ -124,21 +125,21 @@ export default function EventosEntrenador() {
                     </p>
                     <EtiquetaGrupo grupo={grupo(e.grupo_id)} />
                   </div>
-                  <span className="shrink-0 rounded-xl bg-azul/10 px-3 py-1 text-center font-titulo text-xl font-extrabold text-azul">
+                  <span className="shrink-0 rounded-xl bg-suave px-3 py-1 text-center font-titulo text-xl font-bold text-azul">
                     {anotados.length}
                     {e.cupo ? `/${e.cupo}` : ''}
                   </span>
                 </div>
                 {anotados.length > 0 && (
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-sm font-semibold text-azul">Ver anotados</summary>
+                    <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-azul">Ver anotados</summary>
                     <ol className="mt-1 flex flex-col gap-1 text-sm">
                       {anotados.map((i, n) => (
                         <li key={i.alumno_id} className="flex items-center justify-between">
                           <span>
                             {n + 1}. {nombreDe(i)}
                           </span>
-                          <button type="button" className="text-xs font-semibold text-mal" onClick={() => quitar(i)}>
+                          <button type="button" className="min-h-11 px-2 text-sm font-semibold text-mal" onClick={() => quitar(i)}>
                             Quitar
                           </button>
                         </li>
@@ -146,11 +147,11 @@ export default function EventosEntrenador() {
                     </ol>
                   </details>
                 )}
-                <div className="mt-2 flex gap-3 text-sm font-semibold">
-                  <button type="button" className="text-azul" onClick={() => abrir(e)}>
+                <div className="mt-auto flex gap-1 pt-2 text-sm font-semibold">
+                  <button type="button" className="min-h-11 rounded-xl pr-3 text-azul" onClick={() => abrir(e)}>
                     Editar
                   </button>
-                  <button type="button" className="text-texto-2" onClick={() => borrar(e)}>
+                  <button type="button" className="min-h-11 rounded-xl px-3 text-texto-2" onClick={() => borrar(e)}>
                     Borrar
                   </button>
                 </div>
@@ -163,8 +164,8 @@ export default function EventosEntrenador() {
   }
 
   return (
-    <Pantalla titulo="📅 Eventos" subtitulo="Fondos especiales, viajes a carreras…" volver="/herramientas" derecha={<Boton onClick={() => abrir(null)}>+ Nuevo</Boton>}>
-      {proximos.length === 0 ? <Vacio>No hay eventos próximos. Creá uno con “+ Nuevo”.</Vacio> : <Tarjetas lista={proximos} />}
+    <Pantalla ancho="ancho" titulo="Eventos" subtitulo="Fondos especiales, viajes a carreras…" volver="/herramientas" derecha={<Boton className="flex items-center gap-1.5" onClick={() => abrir(null)}><Icono n="sumar" tam={20} /> Nuevo</Boton>}>
+      {proximos.length === 0 ? <Vacio>No hay eventos próximos. Creá uno con “Nuevo”.</Vacio> : <Tarjetas lista={proximos} />}
       {pasados.length > 0 && (
         <>
           <Boton variante="texto" className="self-start" onClick={() => setVerPasados(!verPasados)}>

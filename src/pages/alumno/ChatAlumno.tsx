@@ -31,7 +31,10 @@ export default function ChatAlumno() {
       {!entrenador || !perfil ? (
         <Cargando />
       ) : (
-        <Chat alumnoId={alumno.id} miId={perfil.id} otro={entrenador} abajo="calc(4.5rem + env(safe-area-inset-bottom))" />
+        // En celular queda por encima de la barra inferior; desde md no hay barra.
+        <div className="[--abajo-chat:calc(4.5rem+env(safe-area-inset-bottom))] md:[--abajo-chat:0px]">
+          <Chat alumnoId={alumno.id} miId={perfil.id} otro={entrenador} abajo="var(--abajo-chat)" />
+        </div>
       )}
     </Pantalla>
   )

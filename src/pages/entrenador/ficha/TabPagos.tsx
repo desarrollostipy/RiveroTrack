@@ -1,3 +1,4 @@
+import { Icono } from '../../../components/Iconos'
 import { useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { mensajeError } from '../../../lib/consultas'
@@ -47,9 +48,9 @@ export function TabPagos({ alumno, cuotas, pagos, onCambio }: { alumno: Alumno; 
               href={linkWhatsApp(alumno.telefono, textoRecordatorioCuota(alumno.nombre, vencidas))}
               target="_blank"
               rel="noreferrer"
-              className="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-ok bg-superficie font-semibold text-ok"
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-borde bg-superficie px-2 text-center font-semibold text-ok hover:border-ok"
             >
-              📲 Recordar por WhatsApp
+              <Icono n="chat" tam={20} /> Recordar por WhatsApp
             </a>
           )}
           <Boton className="flex-1" onClick={() => setRegistrando(true)}>
@@ -98,7 +99,7 @@ export function TabPagos({ alumno, cuotas, pagos, onCambio }: { alumno: Alumno; 
 
       <Titulo>Historial</Titulo>
       {cuotas.length === 0 && <Vacio>Todavía no hay cuotas generadas.</Vacio>}
-      <ul className="flex flex-col gap-2">
+      <ul className="grid grid-cols-1 gap-2 xl:grid-cols-2">
         {cuotas.map((c) => {
           const pago = c.pago_id ? pagoPorId[c.pago_id] : null
           const vencida = estaVencida(c, hoy)
@@ -120,7 +121,7 @@ export function TabPagos({ alumno, cuotas, pagos, onCambio }: { alumno: Alumno; 
                 <span className="font-mono text-sm font-semibold">{formatoGs(c.monto)}</span>
                 {!pago && (
                   <Boton variante="texto" onClick={() => anular(c)} aria-label={`Anular cuota de ${nombreMes(c.periodo)}`}>
-                    ✕
+                    <Icono n="cerrar" tam={18} />
                   </Boton>
                 )}
               </div>
@@ -142,7 +143,7 @@ export function TabPagos({ alumno, cuotas, pagos, onCambio }: { alumno: Alumno; 
                 <span className="flex items-center gap-1">
                   <span className="font-mono font-semibold">{formatoGs(p.monto)}</span>
                   <Boton variante="texto" onClick={() => anularPago(p)} aria-label="Anular pago">
-                    ✕
+                    <Icono n="cerrar" tam={18} />
                   </Boton>
                 </span>
               </li>

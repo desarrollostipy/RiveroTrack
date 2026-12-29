@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { esPinValido } from '../lib/acceso'
-import { Pantalla } from '../components/Pantalla'
+import { MarcoAcceso } from '../components/MarcoAcceso'
 import { Boton, Campo, MensajeError } from '../components/ui'
 
 // Primer ingreso (o después de un reseteo): el alumno reemplaza el PIN
@@ -36,20 +36,20 @@ export default function CambiarPin() {
   }
 
   return (
-    <main className="min-h-dvh">
-      <Pantalla
+    <MarcoAcceso
         titulo="Elegí tu PIN"
+        lema="Un PIN solo tuyo."
         subtitulo={`Hola, ${perfil?.nombre.split(' ')[0] ?? ''}`}
         derecha={
           <Boton variante="borde" onClick={salir}>
             Salir
           </Boton>
         }
-      >
+    >
         <p className="text-texto-2">
           Reemplazá el PIN que te dio tu entrenador por uno de 6 números que solo vos conozcas.
         </p>
-        <form onSubmit={enviar} noValidate className="flex flex-col gap-4">
+        <form onSubmit={enviar} noValidate className="grid items-start gap-4 md:grid-cols-2 [&>*]:min-w-0">
           <Campo
             id="pin"
             label="PIN nuevo"
@@ -70,12 +70,13 @@ export default function CambiarPin() {
             value={pin2}
             onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))}
           />
-          <MensajeError>{error}</MensajeError>
-          <Boton type="submit" disabled={enviando}>
+          <div className="empty:hidden md:col-span-2">
+            <MensajeError>{error}</MensajeError>
+          </div>
+          <Boton type="submit" disabled={enviando} className="min-h-12 md:col-span-2">
             {enviando ? 'Guardando…' : 'Guardar PIN'}
           </Boton>
         </form>
-      </Pantalla>
-    </main>
+    </MarcoAcceso>
   )
 }

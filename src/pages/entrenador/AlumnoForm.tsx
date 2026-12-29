@@ -136,8 +136,8 @@ export default function AlumnoForm() {
 
   return (
     <Pantalla titulo={editando ? 'Editar alumno' : 'Nuevo alumno'} volver={editando ? `/alumnos/${id}` : '/alumnos'}>
-      <form onSubmit={guardar} noValidate className="flex flex-col gap-4">
-        <Campo id="nombre" label="Nombre y apellido" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="off" />
+      <form onSubmit={guardar} noValidate className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
+        <Campo id="nombre" className="md:col-span-2" label="Nombre y apellido" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="off" />
         <Opciones
           label="Sexo"
           valor={sexo}
@@ -168,7 +168,7 @@ export default function AlumnoForm() {
             ))}
           </Selector>
         )}
-        <Campo id="objetivo" label="Objetivo" placeholder="Ej: Media maratón sub 1:45" value={objetivo} onChange={(e) => setObjetivo(e.target.value)} />
+        <Campo id="objetivo" className="md:col-span-2" label="Objetivo" placeholder="Ej: Media maratón sub 1:45" value={objetivo} onChange={(e) => setObjetivo(e.target.value)} />
         <Campo id="nacimiento" label="Fecha de nacimiento" type="date" value={nacimiento} onChange={(e) => setNacimiento(e.target.value)} />
         <div className="grid grid-cols-2 gap-3">
           <Campo id="altura" label="Altura (cm)" inputMode="numeric" value={altura} onChange={(e) => setAltura(e.target.value.replace(/\D/g, ''))} />
@@ -186,12 +186,12 @@ export default function AlumnoForm() {
           <Campo id="dia" label="Vence el día (1 a 28)" inputMode="numeric" value={dia} onChange={(e) => setDia(e.target.value.replace(/\D/g, ''))} />
         </div>
         {tieneAcceso ? (
-          <p className="text-sm">
+          <p className="text-sm md:col-span-2">
             <span className="text-texto-2">Número de CI:</span> <strong className="font-mono">{ci || '—'}</strong>{' '}
             <span className="text-texto-2">(es su usuario para ingresar; no se cambia acá)</span>
           </p>
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2 md:col-span-2">
             <Campo
               id="ci-ingreso"
               label="Número de CI"
@@ -208,17 +208,19 @@ export default function AlumnoForm() {
             )}
           </div>
         )}
-        <AreaTexto id="notas" label="Notas privadas (solo las ves vos)" value={notas} onChange={(e) => setNotas(e.target.value)} />
+        <AreaTexto id="notas" className="md:col-span-2" label="Notas privadas (solo las ves vos)" value={notas} onChange={(e) => setNotas(e.target.value)} />
         {editando && (
-          <label className="flex min-h-11 items-center gap-3">
+          <label className="flex min-h-11 items-center gap-3 md:col-span-2">
             <input type="checkbox" className="h-5 w-5" checked={activo} onChange={(e) => setActivo(e.target.checked)} />
             <span>
               Activo <span className="text-sm text-texto-2">(si lo desactivás, no se le generan más cuotas)</span>
             </span>
           </label>
         )}
-        <MensajeError>{error}</MensajeError>
-        <Boton type="submit" disabled={guardando}>
+        <div className="md:col-span-2">
+          <MensajeError>{error}</MensajeError>
+        </div>
+        <Boton type="submit" className="md:col-span-2 md:justify-self-start md:px-10" disabled={guardando}>
           {guardando ? 'Guardando…' : editando ? 'Guardar cambios' : 'Dar de alta'}
         </Boton>
       </form>

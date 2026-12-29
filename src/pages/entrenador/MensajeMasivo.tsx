@@ -1,3 +1,4 @@
+import { Icono } from '../../components/Iconos'
 import { useCallback, useEffect, useState } from 'react'
 import { avisarSiFalla } from '../../lib/consultas'
 import { supabase } from '../../lib/supabase'
@@ -81,7 +82,8 @@ export default function MensajeMasivo() {
   }
 
   return (
-    <Pantalla titulo="✉️ Mensaje a varios" subtitulo="Llega al chat de cada uno y como notificación" volver="/herramientas">
+    <Pantalla ancho="ancho" titulo="Mensaje a varios" subtitulo="Llega al chat de cada uno y como notificación" volver="/herramientas">
+      <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-2 lg:items-start">
       <Tarjeta>
         <Titulo>Para</Titulo>
         <Opciones
@@ -102,7 +104,7 @@ export default function MensajeMasivo() {
                 type="button"
                 aria-pressed={grupoId === g.id}
                 onClick={() => setGrupoId(g.id)}
-                className={`rounded-full border-2 px-3 py-1.5 text-sm font-semibold ${grupoId === g.id ? 'text-white' : ''}`}
+                className={`min-h-11 rounded-lg border-2 px-3 text-sm font-semibold ${grupoId === g.id ? 'text-white' : ''}`}
                 style={{ borderColor: g.color, background: grupoId === g.id ? g.color : undefined }}
               >
                 {g.nombre} ({conApp.filter((a) => a.grupo_id === g.id).length})
@@ -111,7 +113,7 @@ export default function MensajeMasivo() {
           </div>
         )}
         {destino === 'elegir' && (
-          <ul className="mt-2 grid max-h-64 grid-cols-2 gap-1 overflow-y-auto">
+          <ul className="mt-2 grid max-h-64 grid-cols-1 min-[420px]:grid-cols-2 lg:max-h-[28rem] gap-1 overflow-y-auto">
             {conApp.map((a) => (
               <li key={a.id}>
                 <label className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm hover:bg-fondo">
@@ -134,13 +136,13 @@ export default function MensajeMasivo() {
         <Titulo>Mensaje</Titulo>
         <div className="mb-2 flex flex-wrap gap-2">
           {[...plantillas, ...SUGERIDAS.filter((s) => !plantillas.some((p) => p.titulo === s.titulo)).map((s) => ({ ...s, id: '' }))].map((p) => (
-            <span key={p.titulo} className="flex items-center rounded-full border border-borde bg-superficie text-sm font-semibold">
-              <button type="button" className="px-3 py-1.5" onClick={() => setTexto(p.texto)}>
-                📝 {p.titulo}
+            <span key={p.titulo} className="flex items-center rounded-lg border border-borde bg-superficie text-sm font-semibold">
+              <button type="button" className="flex min-h-11 items-center gap-1.5 px-3" onClick={() => setTexto(p.texto)}>
+                <Icono n="nota" tam={16} /> {p.titulo}
               </button>
               {p.id && (
-                <button type="button" className="pr-2 text-texto-2" aria-label={`Borrar plantilla ${p.titulo}`} onClick={() => borrarPlantilla(p as PlantillaMensaje)}>
-                  ×
+                <button type="button" className="grid h-11 w-9 place-items-center text-texto-2 hover:text-mal" aria-label={`Borrar plantilla ${p.titulo}`} onClick={() => borrarPlantilla(p as PlantillaMensaje)}>
+                  <Icono n="cerrar" tam={16} />
                 </button>
               )}
             </span>
@@ -148,8 +150,8 @@ export default function MensajeMasivo() {
         </div>
         <AreaTexto id="masivo-texto" label="Texto" rows={4} value={texto} maxLength={1000} onChange={(e) => setTexto(e.target.value)} />
         {texto.trim() && (
-          <button type="button" className="mt-1 text-sm font-semibold text-azul" onClick={() => setGuardarComo(true)}>
-            💾 Guardar como plantilla
+          <button type="button" className="mt-1 flex min-h-11 items-center gap-1.5 text-sm font-semibold text-azul" onClick={() => setGuardarComo(true)}>
+            <Icono n="sumar" tam={18} /> Guardar como plantilla
           </button>
         )}
         <MensajeError>{error}</MensajeError>
@@ -158,6 +160,7 @@ export default function MensajeMasivo() {
           {enviando ? 'Enviando…' : `Enviar a ${destinatarios.length} alumno${destinatarios.length === 1 ? '' : 's'}`}
         </Boton>
       </Tarjeta>
+      </div>
 
       <Hoja titulo="Guardar plantilla" abierta={guardarComo} onCerrar={() => setGuardarComo(false)}>
         <Campo id="pl-titulo" label="Nombre de la plantilla" placeholder="Ej.: Lluvia" value={tituloPlantilla} maxLength={60} onChange={(e) => setTituloPlantilla(e.target.value)} />

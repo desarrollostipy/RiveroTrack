@@ -56,7 +56,8 @@ export default function Anuncios() {
   }
 
   return (
-    <Pantalla titulo="Anuncios" subtitulo="Aparecen en la pantalla Hoy de tus alumnos" volver="/herramientas">
+    <Pantalla ancho="ancho" titulo="Anuncios" subtitulo="Aparecen en la pantalla Hoy de tus alumnos" volver="/herramientas">
+      <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start">
       <Tarjeta className="flex flex-col gap-3">
         <Titulo>Nuevo anuncio</Titulo>
         <AreaTexto
@@ -78,13 +79,14 @@ export default function Anuncios() {
         </Selector>
         <label className="flex min-h-11 items-center gap-3">
           <input type="checkbox" className="h-5 w-5" checked={fijar} onChange={(e) => setFijar(e.target.checked)} />
-          <span>📌 Fijar arriba (queda visible hasta que lo saques)</span>
+          <span>Fijar arriba (queda visible hasta que lo saques)</span>
         </label>
         <MensajeError>{error}</MensajeError>
         <MensajeOk>{aviso}</MensajeOk>
         <Boton onClick={publicar}>Publicar anuncio</Boton>
       </Tarjeta>
 
+      <section className="flex min-w-0 flex-col gap-2">
       <Titulo>Publicados</Titulo>
       {lista.length === 0 && <Vacio>Todavía no publicaste anuncios.</Vacio>}
       <ul className="flex flex-col gap-2">
@@ -93,7 +95,7 @@ export default function Anuncios() {
             <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-texto-2">
               <span>{formatoFecha(a.created_at)}</span>
               {a.grupo_id ? <EtiquetaGrupo grupo={grupo(a.grupo_id)} /> : <span>Para todos</span>}
-              {a.fijado && <span className="font-semibold text-azul">📌 Fijado</span>}
+              {a.fijado && <span className="rounded-md bg-suave px-2 py-0.5 font-semibold text-azul">Fijado</span>}
             </div>
             <p className="whitespace-pre-wrap">{a.texto}</p>
             <div className="mt-1 flex gap-1">
@@ -107,6 +109,8 @@ export default function Anuncios() {
           </li>
         ))}
       </ul>
+      </section>
+      </div>
     </Pantalla>
   )
 }

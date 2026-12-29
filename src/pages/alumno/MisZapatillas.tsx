@@ -5,7 +5,7 @@ import { Zapatillas } from '../../components/salud/Zapatillas'
 export default function MisZapatillas() {
   const { alumno } = useMiAlumno()
   return (
-    <Pantalla titulo="Mis zapatillas" volver="/perfil">
+    <Pantalla titulo="Mis zapatillas" volver="/perfil" ancho="ancho">
       <Zapatillas alumnoId={alumno.id} />
     </Pantalla>
   )

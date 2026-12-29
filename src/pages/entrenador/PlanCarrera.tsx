@@ -49,6 +49,9 @@ export default function PlanCarrera() {
   const propuesta: SemanaNueva[] = base ? armarPlanCarrera(c, base, tipos) : []
   const ocupada = (lunes: string) => lista.find((s) => s.semana_inicio === lunes && s.sesiones.length > 0)
   const nombre = c.alumnos?.nombre ?? 'Alumno'
+  // La víspera puede caer en una semana que ya tenía plan (y esa no se toca).
+  const vispera = sumarDias(c.fecha, -1)
+  const enVispera = vispera >= hoy && lista.some((s) => s.sesiones.some((x) => x.fecha === vispera && x.tipo !== 'descanso'))
 
   async function crear() {
     setError('')
@@ -82,7 +85,7 @@ export default function PlanCarrera() {
   }
 
   return (
-    <Pantalla titulo="🧭 Plan de carrera" subtitulo={`${nombre} · ${c.nombre} · ${formatoFecha(c.fecha)}`} volver="/competencias">
+    <Pantalla ancho="ancho" titulo="Plan de carrera" subtitulo={`${nombre} · ${c.nombre} · ${formatoFecha(c.fecha)}`} volver="/competencias">
       {!base ? (
         <Vacio>Para armar el plan hace falta al menos una semana publicada de {nombre.split(' ')[0]} como base (antes del {formatoFecha(primera)}).</Vacio>
       ) : (
@@ -96,21 +99,24 @@ export default function PlanCarrera() {
             <p className="mt-2 text-sm text-texto-2">Se crea como <b>borrador</b>: el alumno no lo ve hasta que lo publiques.</p>
           </Tarjeta>
 
+          {enVispera && <MensajeError>Ojo: el {formatoFecha(vispera)}, día anterior a la carrera, ya tiene una sesión cargada. Revisala.</MensajeError>}
+
+          <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
           {propuesta.map((w) => {
             const yaTiene = ocupada(w.lunes)
             const pasada = w.lunes < lunesDe(hoy)
             const km = w.sesiones.reduce((t, s) => t + (s.distancia_km ?? 0), 0)
             return (
-              <Tarjeta key={w.lunes} className={yaTiene || pasada ? 'opacity-60' : ''}>
+              <Tarjeta key={w.lunes} className={yaTiene || pasada ? '!bg-suave !shadow-none' : ''}>
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <div>
                     <p className="font-semibold">{w.titulo}</p>
                     <p className="text-sm text-texto-2">{rangoSemana(w.lunes)}</p>
                   </div>
-                  <span className="rounded-xl bg-azul/10 px-2 py-1 text-sm font-bold text-azul">{Math.round(w.factor * 100)}%</span>
+                  <span className="rounded-md bg-suave px-2 py-0.5 font-titulo text-lg font-bold text-azul">{Math.round(w.factor * 100)}%</span>
                 </div>
                 {yaTiene ? (
-                  <p className="text-sm font-semibold text-[#9A6B00]">Ya tiene plan cargado: no se toca.</p>
+                  <p className="text-sm font-semibold text-parcial-tinta">Ya tiene plan cargado: no se toca.</p>
                 ) : pasada ? (
                   <p className="text-sm text-texto-2">Esta semana ya pasó.</p>
                 ) : (
@@ -135,15 +141,16 @@ export default function PlanCarrera() {
               </Tarjeta>
             )
           })}
+          </div>
 
           <MensajeError>{error}</MensajeError>
           <MensajeOk>{ok}</MensajeOk>
           {ok ? (
-            <Link to={`/alumnos/${c.alumno_id}/plan`} className="flex min-h-12 items-center justify-center rounded-xl bg-azul font-semibold text-sobre-azul">
+            <Link to={`/alumnos/${c.alumno_id}/plan`} className="boton-accion flex min-h-12 items-center justify-center rounded-xl px-6 font-semibold md:self-start">
               Ir al plan de {nombre.split(' ')[0]}
             </Link>
           ) : (
-            <Boton onClick={crear} disabled={creando}>
+            <Boton className="md:self-start" onClick={crear} disabled={creando}>
               {creando ? 'Armando…' : 'Crear como borrador'}
             </Boton>
           )}

@@ -1,3 +1,4 @@
+import { Icono } from '../../components/Iconos'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { pantalla } from '../../lib/version'
 import { Link, useParams, useSearchParams } from 'react-router'
@@ -66,65 +67,81 @@ export default function FichaAlumno() {
 
   return (
     <Pantalla
+      ancho="ancho"
       titulo={alumno.nombre}
       subtitulo={[alumno.sexo === 'F' ? 'Mujer' : 'Hombre', alumno.nivel[0].toUpperCase() + alumno.nivel.slice(1), anios ? `${anios} años` : null, alumno.activo ? null : 'INACTIVO']
         .filter(Boolean)
         .join(' · ')}
       volver="/alumnos"
       derecha={
-        <Link to={`/alumnos/${alumno.id}/editar`} className="flex min-h-11 items-center rounded-xl border border-borde bg-superficie px-4 font-semibold">
-          Editar
+        <Link to={`/alumnos/${alumno.id}/editar`} aria-label="Editar" className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-borde bg-superficie px-3 font-semibold hover:border-azul hover:text-azul sm:px-4">
+          <Icono n="editar" tam={20} /> <span className="max-sm:hidden">Editar</span>
         </Link>
       }
     >
-      {alumno.objetivo && <p className="-mt-1 text-texto-2">🎯 {alumno.objetivo}</p>}
-      {alumno.profile_id && (
-        <Link to={`/chat/${alumno.id}`} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-azul bg-superficie font-semibold text-azul">
-          💬 Chat con {alumno.nombre.split(' ')[0]}
-        </Link>
-      )}
-
-      <button
-        type="button"
-        onClick={() => setTab('pagos')}
-        className={`min-h-11 rounded-2xl px-4 py-3 text-left ${deuda.vencidas.length ? 'bg-mal text-sobre-mal' : 'bg-ok/10 text-ok'}`}
-      >
-        <p className="font-semibold">{deuda.titulo}</p>
-        {deuda.vencidas.length > 0 && <p className="text-sm opacity-90">{deuda.texto}</p>}
-      </button>
-
-      {alumno.sexo === 'F' && <BannerCiclo alumnoId={alumno.id} activo={alumno.comparte_ciclo} />}
-
-      <DatosFisicos alumno={alumno} pesos={pesos} onCambio={cargar} />
-      <Competencias alumnoId={alumno.id} onMarca={() => setVersionMarcas((v) => v + 1)} />
-      <Marcas key={versionMarcas} alumnoId={alumno.id} />
-
-      <Pestanas
-        valor={tab}
-        onChange={setTab}
-        opciones={[
-          { valor: 'semana', texto: 'Semana' },
-          { valor: 'salud', texto: 'Salud' },
-          { valor: 'pagos', texto: 'Pagos' },
-          { valor: 'evolucion', texto: 'Evolución' },
-        ]}
-      />
-      {tab === 'semana' && <TabSemana alumnoId={alumno.id} nombre={alumno.nombre} />}
-      {tab === 'salud' && <TabSalud alumno={alumno} onCambio={cargar} />}
-      {tab === 'pagos' && <TabPagos alumno={alumno} cuotas={cuotas} pagos={pagos} onCambio={cargar} />}
-      {tab === 'evolucion' && (
-        <Suspense fallback={<Cargando />}>
-          <EvolucionAlumno alumnoId={alumno.id} />
-          <div className="mt-3 flex flex-col gap-3">
-            <AsistenciaMes alumnoId={alumno.id} />
-            <RecordsDe alumnoId={alumno.id} nombre={alumno.nombre} />
-            <Logros alumnoId={alumno.id} nombre={alumno.nombre} />
+      <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
+        <div className="flex flex-col gap-2">
+          {alumno.objetivo && (
+            <p className="flex items-center gap-2 text-texto-2">
+              <Icono n="objetivo" tam={20} /> {alumno.objetivo}
+            </p>
+          )}
+          <div className="flex flex-col gap-2 md:flex-row md:items-stretch">
+            <button
+              type="button"
+              onClick={() => setTab('pagos')}
+              className={`min-h-11 rounded-xl px-4 py-2 text-left md:flex-1 ${deuda.vencidas.length ? 'bg-mal/12 text-mal' : 'bg-ok/12 text-ok'}`}
+            >
+              <p className="font-semibold">{deuda.titulo}</p>
+              {deuda.vencidas.length > 0 && <p className="text-sm">{deuda.texto}</p>}
+            </button>
+            {alumno.profile_id && (
+              <Link to={`/chat/${alumno.id}`} className="boton-accion flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 font-semibold">
+                <Icono n="chat" tam={20} /> Chat con {alumno.nombre.split(' ')[0]}
+              </Link>
+            )}
           </div>
-        </Suspense>
-      )}
+          {alumno.sexo === 'F' && <BannerCiclo alumnoId={alumno.id} activo={alumno.comparte_ciclo} />}
+        </div>
+        <DatosFisicos alumno={alumno} pesos={pesos} onCambio={cargar} />
+      </div>
 
-      <Acceso alumno={alumno} onCambio={cargar} />
-      <DarDeBaja alumno={alumno} onCambio={cargar} />
+      <div className="w-full md:max-w-lg">
+        <Pestanas
+          valor={tab}
+          onChange={setTab}
+          opciones={[
+            { valor: 'semana', texto: 'Semana' },
+            { valor: 'salud', texto: 'Salud' },
+            { valor: 'pagos', texto: 'Pagos' },
+            { valor: 'evolucion', texto: 'Evolución' },
+          ]}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 md:gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] xl:items-start">
+        <div className="min-w-0">
+          {tab === 'semana' && <TabSemana alumnoId={alumno.id} nombre={alumno.nombre} />}
+          {tab === 'salud' && <TabSalud alumno={alumno} onCambio={cargar} />}
+          {tab === 'pagos' && <TabPagos alumno={alumno} cuotas={cuotas} pagos={pagos} onCambio={cargar} />}
+          {tab === 'evolucion' && (
+            <Suspense fallback={<Cargando />}>
+              <EvolucionAlumno alumnoId={alumno.id} />
+              <div className="mt-3 flex flex-col gap-3">
+                <AsistenciaMes alumnoId={alumno.id} />
+                <RecordsDe alumnoId={alumno.id} nombre={alumno.nombre} />
+                <Logros alumnoId={alumno.id} nombre={alumno.nombre} />
+              </div>
+            </Suspense>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-col gap-3 md:gap-4">
+          <Competencias alumnoId={alumno.id} onMarca={() => setVersionMarcas((v) => v + 1)} />
+          <Marcas key={versionMarcas} alumnoId={alumno.id} />
+          <Acceso alumno={alumno} onCambio={cargar} />
+          <DarDeBaja alumno={alumno} onCambio={cargar} />
+        </div>
+      </div>
       <p className="text-center text-xs text-texto-2">Alta: {fechaLarga(fechaPY(alumno.created_at))}</p>
     </Pantalla>
   )
@@ -149,7 +166,9 @@ function DarDeBaja({ alumno, onCambio }: { alumno: Alumno; onCambio: () => void 
   }
   return (
     <Tarjeta className={`flex flex-col gap-2 ${alumno.activo ? '' : 'border-2 border-mal/40'}`}>
-      <p className="font-semibold">{alumno.activo ? '🚪 Dar de baja' : '⏸️ Alumno dado de baja'}</p>
+      <p className="flex items-center gap-2 font-semibold">
+        <Icono n={alumno.activo ? 'salir' : 'pausa'} tam={20} /> {alumno.activo ? 'Dar de baja' : 'Alumno dado de baja'}
+      </p>
       <p className="text-sm text-texto-2">
         {alumno.activo
           ? `Si ${nombre} dejó de entrenar, dalo de baja: no aparece más, pero no se borra nada.`
@@ -204,7 +223,9 @@ function DatosFisicos({ alumno, pesos, onCambio }: { alumno: Alumno; pesos: Medi
           </div>
         </div>
         <Boton variante="borde" onClick={() => setAbierto(!abierto)}>
-          + Peso
+          <span className="flex items-center gap-1.5">
+            <Icono n="sumar" tam={18} /> Peso
+          </span>
         </Boton>
       </div>
       {abierto && (

@@ -8,6 +8,7 @@ import { DIAS, diaSemana, hoyPY } from '../../lib/fechas'
 import { formatoFecha } from '../../lib/formato'
 import type { Alumno, EntrenamientoGrupal } from '../../lib/tipos'
 import { Pantalla } from '../../components/Pantalla'
+import { Icono } from '../../components/Iconos'
 import { Boton, Campo, Cargando, Hoja, MensajeError, Opciones, Selector, Vacio } from '../../components/ui'
 import { EtiquetaGrupo } from './Grupos'
 
@@ -47,13 +48,24 @@ export default function Asistencia() {
   }
 
   return (
-    <Pantalla titulo="Asistencia" subtitulo="Entrenamientos grupales" volver="/herramientas" derecha={<Boton onClick={() => setNuevo(true)}>+ Nuevo</Boton>}>
+    <Pantalla
+      ancho="ancho"
+      titulo="Asistencia"
+      subtitulo="Entrenamientos grupales"
+      volver="/herramientas"
+      derecha={
+        <Boton onClick={() => setNuevo(true)}>
+          <Icono n="sumar" tam={18} className="mr-1.5 inline align-text-bottom" />
+          Nuevo
+        </Boton>
+      }
+    >
       {lista === null && <Cargando />}
       {lista?.length === 0 && <Vacio>Creá un entrenamiento (por ejemplo, "Pista martes 6:00") y marcá quién vino.</Vacio>}
-      <ul className="flex flex-col gap-2">
+      <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {lista?.map((e) => (
           <li key={e.id}>
-            <Link to={`/asistencia/${e.id}`} className="flex min-h-14 items-center justify-between gap-2 rounded-2xl border border-borde bg-superficie p-3 hover:border-azul">
+            <Link to={`/asistencia/${e.id}`} className="flex h-full min-h-16 items-center justify-between gap-2 rounded-3xl border border-borde bg-superficie p-4 hover:border-azul">
               <span>
                 <span className="block font-semibold">
                   {DIAS[diaSemana(e.fecha)]} {formatoFecha(e.fecha)}
@@ -65,7 +77,7 @@ export default function Asistencia() {
                 </span>
               </span>
               <span className="text-right">
-                <span className="font-titulo text-2xl font-extrabold text-azul">{e.presentes}</span>
+                <span className="font-titulo text-2xl font-bold text-azul">{e.presentes}</span>
                 <span className="block text-xs text-texto-2">presentes</span>
               </span>
             </Link>
@@ -146,6 +158,7 @@ export function TomarAsistencia() {
   if (!e) return <Cargando pantalla />
   return (
     <Pantalla
+      ancho="ancho"
       titulo={`${DIAS[diaSemana(e.fecha)]} ${formatoFecha(e.fecha)}${e.hora ? ' · ' + e.hora.slice(0, 5) : ''}`}
       subtitulo={`${e.lugar ?? 'Entrenamiento grupal'} · ${presentes.size} presentes`}
       volver="/asistencia"
@@ -153,8 +166,8 @@ export function TomarAsistencia() {
       {grupos.length > 0 && (
         <Opciones label="Mostrar" valor={filtro} onChange={setFiltro} opciones={[{ valor: 'todos', texto: 'Todos' }, ...grupos.map((g) => ({ valor: g.id, texto: g.nombre }))]} />
       )}
-      <Campo id="asist-buscar" label="Buscar" value={buscar} onChange={(ev) => setBuscar(ev.target.value)} />
-      <ul className="flex flex-col gap-1.5">
+      <Campo id="asist-buscar" className="md:max-w-sm" type="search" label="Buscar" value={buscar} onChange={(ev) => setBuscar(ev.target.value)} />
+      <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
         {visibles.map((a) => {
           const esta = presentes.has(a.id)
           return (
@@ -163,16 +176,25 @@ export function TomarAsistencia() {
                 type="button"
                 aria-pressed={esta}
                 onClick={() => alternar(a.id)}
-                className={`flex min-h-12 w-full items-center justify-between rounded-xl border px-4 text-left font-semibold ${esta ? 'border-ok bg-ok/15 text-ok' : 'border-borde bg-superficie'}`}
+                className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-4 py-2 text-left font-semibold ${esta ? 'border-ok bg-ok/12 text-ok' : 'border-borde bg-superficie hover:border-azul'}`}
               >
                 {a.nombre}
-                <span aria-hidden="true">{esta ? '✓ Vino' : '—'}</span>
+                <span aria-hidden="true" className="flex shrink-0 items-center gap-1">
+                  {esta ? (
+                    <>
+                      <Icono n="ok" tam={18} /> Vino
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </span>
               </button>
             </li>
           )
         })}
       </ul>
-      <Boton variante="peligro" className="mt-4" onClick={borrar}>
+      <Boton variante="peligro" className="mt-4 md:self-start" onClick={borrar}>
+        <Icono n="borrar" tam={18} className="mr-2 inline align-text-bottom" />
         Borrar entrenamiento
       </Boton>
     </Pantalla>

@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useSesion } from '../lib/sesion'
 import { formatoDuracion, formatoKm, formatoRitmo, leerDuracion, leerNumero, tipearDuracion } from '../lib/formato'
 import { Pantalla } from '../components/Pantalla'
-import { Campo, Opciones, Tarjeta, Titulo } from '../components/ui'
+import { Campo, Opciones, Tarjeta, Titulo, Vacio } from '../components/ui'
 
 // Calculadora de ritmos: con una marca (por ejemplo 10K en 50:00) estima los
 // tiempos en otras distancias (fórmula de Riegel) y sugiere ritmos de entrenamiento.
@@ -75,7 +75,8 @@ export default function Calculadora() {
     : []
 
   return (
-    <Pantalla titulo="Calculadora de ritmos" subtitulo="Tiempos estimados y ritmos sugeridos" volver={perfil?.rol === 'entrenador' ? '/herramientas' : '/progreso'}>
+    <Pantalla ancho="ancho" titulo="Calculadora de ritmos" subtitulo="Tiempos estimados y ritmos sugeridos" volver={perfil?.rol === 'entrenador' ? '/herramientas' : '/progreso'}>
+      <div className="grid items-start gap-3 md:grid-cols-2 md:gap-4 [&>*]:min-w-0">
       <Tarjeta className="flex flex-col gap-3">
         <Titulo>Tu referencia</Titulo>
         {precargada && <p className="-mt-2 text-sm text-texto-2">{precargada}</p>}
@@ -87,8 +88,10 @@ export default function Calculadora() {
         />
         {dist === 'otra' && <Campo id="calc-km" label="Distancia (km)" inputMode="decimal" value={otra} onChange={(e) => setOtra(e.target.value)} />}
         <Campo id="calc-tiempo" label="Tiempo" placeholder="50:00 o 1:45:30" inputMode="numeric" value={tiempo} onChange={(e) => setTiempo(tipearDuracion(e.target.value))} />
-        {km && seg ? <p className="text-sm">Ritmo: <strong className="font-mono">{formatoRitmo(seg / km)}/km</strong></p> : null}
+        {km && seg ? <p className="text-sm">Ritmo: <strong className="font-titulo text-xl font-bold">{formatoRitmo(seg / km)}/km</strong></p> : null}
       </Tarjeta>
+
+      {!r && <Vacio>Elegí la distancia de una carrera reciente y cargá tu tiempo: acá aparecen los tiempos estimados y los ritmos.</Vacio>}
 
       {r && (
         <>
@@ -136,7 +139,7 @@ export default function Calculadora() {
                 </p>
                 <ul className="grid grid-cols-3 gap-1.5 text-center text-sm">
                   {parciales.map((p) => (
-                    <li key={p.km} className="rounded-lg bg-fondo py-1.5">
+                    <li key={p.km} className="rounded-lg bg-suave py-1.5">
                       <span className="block text-xs text-texto-2">km {formatoKm(p.km)}</span>
                       <span className="font-mono">{formatoDuracion(p.t)}</span>
                     </li>
@@ -147,6 +150,7 @@ export default function Calculadora() {
           </Tarjeta>
         </>
       )}
+      </div>
     </Pantalla>
   )
 }
